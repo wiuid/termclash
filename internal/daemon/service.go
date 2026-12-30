@@ -301,6 +301,8 @@ func (s *Service) Dispatch(ctx context.Context, method string, params json.RawMe
 		return s.cores.ProxyEndpoint(ctx)
 	case rpc.MethodDashboardSnapshot:
 		return s.cores.Dashboard(ctx)
+	case rpc.MethodProxyModeGet:
+		return s.cores.ProxyMode(ctx)
 	case rpc.MethodProxyModeSet:
 		var p rpc.ModeParams
 		if err := decodeParams(params, &p); err != nil {

@@ -98,6 +98,8 @@ func TestDashboardTrafficRequestsAndSystemProxyCommands(t *testing.T) {
 		switch method {
 		case rpc.MethodStatusGet:
 			return status, nil
+		case rpc.MethodProxyModeGet:
+			return dashboard.Mode, nil
 		case rpc.MethodDashboardSnapshot:
 			return dashboard, nil
 		case rpc.MethodRequestsSnapshot:

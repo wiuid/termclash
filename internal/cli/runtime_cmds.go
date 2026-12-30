@@ -58,6 +58,10 @@ func (a *cliApp) cmdDashboard(args []string) error {
 
 	fmt.Fprintf(a.out, "Mode      %s\n", formatProxyMode(dashboard.Mode))
 	fmt.Fprintf(a.out, "System proxy  %s\n", formatSystemProxyState(dashboard.SystemProxy))
+	if dashboard.ConnectionsError != "" {
+		fmt.Fprintln(a.out, "Traffic and connections unavailable")
+		return nil
+	}
 	fmt.Fprintf(a.out, "Traffic   up %s/s  down %s/s  ·  peak up %s  down %s\n",
 		humanBytes(dashboard.Traffic.Up), humanBytes(dashboard.Traffic.Down),
 		humanBytes(dashboard.Traffic.UpPeak), humanBytes(dashboard.Traffic.DownPeak))

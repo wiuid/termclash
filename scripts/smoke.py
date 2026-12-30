@@ -1,0 +1,88 @@
+"""Exercise bundled cores with a private daemon and a loopback-only tunnel."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+
+
+def listener():
+    sock = socket.socket()
+    sock.settimeout(5)
+    sock.bind(("127.0.0.1", 0))
+    sock.listen()
+    return sock
+
+
+def run(root, binaries):
+    endpoint = root / "run/termclashd.sock"
+
+    def cli(*args):
+        result = subprocess.run([binaries / "termclash", "--socket", endpoint,
+                                 "--json", *args], check=True, capture_output=True,
+                                timeout=45)
+        return json.loads(result.stdout)
+
+    daemon = subprocess.Popen([binaries / "termclashd", "--root", root,
+                               "--socket", endpoint, "--dev-allow-non-root"])
+    try:
+        for _ in range(100):
+            if endpoint.exists() or daemon.poll() is not None:
+                break
+            time.sleep(0.05)
+        assert Path(cli("status")["system_proxy"]["path"]).is_relative_to(root)
+        for core in ("mihomo", "sing-box"):
+            with listener() as probe:
+                port = probe.getsockname()[1]
+            if core == "mihomo":
+                config = {"mixed-port": port, "allow-lan": False, "mode": "rule",
+                          "proxy-groups": [{"name": "test", "type": "select",
+                                            "proxies": ["DIRECT", "REJECT"]}],
+                          "rules": ["MATCH,test"]}
+                path = root / "test.yaml"
+            else:
+                config = {"inbounds": [{"type": "mixed", "listen": "127.0.0.1",
+                                        "listen_port": port}],
+                          "outbounds": [{"type": "selector", "tag": "test",
+                                         "outbounds": ["direct"]},
+                                        {"type": "direct", "tag": "direct"}]}
+                path = root / "test.json"
+            path.write_text(json.dumps(config))
+            cli("profile", "import", "--name", core, "--core", core, "--file", path)
+            cli("core", "start", core)
+            cli("dashboard")
+            with listener() as dest, socket.create_connection(("127.0.0.1", port), 5) as client:
+                addr = "127.0.0.1:%d" % dest.getsockname()[1]
+                client.sendall(f"CONNECT {addr} HTTP/1.1\r\nHost: {addr}\r\n\r\n".encode())
+                with dest.accept()[0] as peer:
+                    assert b"200" in client.recv(4096)
+                    peer.sendall(b"ok")
+                    assert client.recv(2) == b"ok"
+                    data = cli("dashboard")["dashboard"]
+                    assert not data.get("connections_error")
+                    rows = data["connections"]["connections"]
+                    assert rows and rows[0]["destination_port"] == dest.getsockname()[1]
+                    cli("proxy", "groups")
+                    cli("proxy", "mode")
+                    cli("traffic")
+                    cli("requests")
+                    cli("requests", "close", rows[0]["id"])
+            cli("core", "stop")
+            print(core, "OK")
+    finally:
+        daemon.terminate()
+        daemon.wait(timeout=20)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bin", type=Path, default=Path("bin"))
+    parser.add_argument("--cores", type=Path, default=Path("../cores"))
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copytree(args.cores, Path(tmp) / "cores")
+        run(Path(tmp), args.bin.resolve())

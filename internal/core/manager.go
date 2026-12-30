@@ -107,6 +107,9 @@ func NewManager(p paths.Paths, profiles *profile.Manager, installer *Installer, 
 		stopTimeout:     defaultStopTimeout,
 		systemProxyPath: DefaultSystemProxyPath,
 	}
+	if p.Root != paths.DefaultRoot {
+		m.systemProxyPath = filepath.Join(p.Root, "profile.d", "termclash-proxy.sh")
+	}
 	if err := m.loadStateLocked(); err != nil {
 		return nil, err
 	}
@@ -1056,9 +1059,9 @@ func (m *Manager) Dashboard(ctx context.Context) (model.DashboardSnapshot, error
 	if !ok {
 		return model.DashboardSnapshot{}, apperr.New(apperr.CodeUnsupported, "%s does not support live connection inspection", a.Core)
 	}
-	connections, err := inspector.Connections(ctx, a.APIAddr, a.APISecret)
-	if err != nil {
-		return model.DashboardSnapshot{}, err
+	connections, connErr := inspector.Connections(ctx, a.APIAddr, a.APISecret)
+	if ctx.Err() != nil {
+		return model.DashboardSnapshot{}, ctx.Err()
 	}
 	mode, modeErr := m.proxyMode(ctx, a, ad)
 	if modeErr != nil {
@@ -1073,11 +1076,17 @@ func (m *Manager) Dashboard(ctx context.Context) (model.DashboardSnapshot, error
 		m.mu.Unlock()
 		return model.DashboardSnapshot{}, apperr.New(apperr.CodeFailedPrecondition, "the active core changed while loading the dashboard")
 	}
-	traffic := m.traffic.sample(trafficIdentityOf(a), m.now(), connections)
+	var traffic model.TrafficMonitor
+	var warning string
+	if connErr == nil {
+		traffic = m.traffic.sample(trafficIdentityOf(a), m.now(), connections)
+	} else {
+		warning = "Connection data unavailable"
+	}
 	systemProxy := m.systemProxyStatusLocked()
 	m.mu.Unlock()
 	return model.DashboardSnapshot{
-		Traffic:     traffic,
+		Traffic: traffic, ConnectionsError: warning,
 		Connections: connections,
 		Mode:        mode,
 		SystemProxy: systemProxy,

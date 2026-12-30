@@ -204,12 +204,12 @@ func TestDashboardRequiresActiveCoreAndInspector(t *testing.T) {
 	}
 	env.m.adapters[model.CoreMihomo] = env.mihomo
 
-	// Connections errors fail the Dashboard and do not add a traffic sample.
+	// Connections errors preserve other fields and do not add a traffic sample.
 	env.mihomo.mu.Lock()
 	env.mihomo.connectionsErr = apperr.New(apperr.CodeFailedPrecondition, "simulated connections failure")
 	env.mihomo.mu.Unlock()
-	if _, err := env.m.Dashboard(ctx); codeOf(err) != apperr.CodeFailedPrecondition {
-		t.Errorf("Dashboard connections failure = %v, want failed_precondition", err)
+	if snap, err := env.m.Dashboard(ctx); err != nil || snap.ConnectionsError == "" {
+		t.Errorf("missing partial dashboard: %#v %v", snap, err)
 	}
 	env.mihomo.mu.Lock()
 	env.mihomo.connectionsErr = nil

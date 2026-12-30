@@ -313,10 +313,11 @@ type SystemProxyStatus struct {
 // DashboardSnapshot is the combined dashboard payload: live traffic, live
 // connections, routing mode and system-proxy status for the active core.
 type DashboardSnapshot struct {
-	Traffic     TrafficMonitor     `json:"traffic"`
-	Connections ConnectionSnapshot `json:"connections"`
-	Mode        ProxyMode          `json:"mode"`
-	SystemProxy SystemProxyStatus  `json:"system_proxy"`
+	ConnectionsError string             `json:"connections_error,omitempty"`
+	Traffic          TrafficMonitor     `json:"traffic"`
+	Connections      ConnectionSnapshot `json:"connections"`
+	Mode             ProxyMode          `json:"mode"`
+	SystemProxy      SystemProxyStatus  `json:"system_proxy"`
 }
 
 // DefaultProxyTestURL is used for delay tests unless the caller overrides it.

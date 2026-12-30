@@ -162,19 +162,43 @@ type clashProxiesResponse struct {
 	Proxies map[string]clashProxy `json:"proxies"`
 }
 
+// Both bundled cores may encode ports as strings. Empty ports are unknown.
+type clashPort uint16
+
+func (p *clashPort) UnmarshalJSON(data []byte) error {
+	var s string
+	if len(data) > 0 && data[0] == '"' {
+		if err := json.Unmarshal(data, &s); err != nil {
+			return err
+		}
+	} else if string(data) != "null" {
+		s = string(data)
+	}
+	if s == "" {
+		*p = 0
+		return nil
+	}
+	n, err := strconv.ParseUint(s, 10, 16)
+	if err != nil {
+		return errors.New("invalid connection port")
+	}
+	*p = clashPort(n)
+	return nil
+}
+
 // clashConnectionMetadata is the subset of Clash's connection metadata that
 // TermClash displays. Every field is optional so older/newer cores that omit
 // fields still decode.
 type clashConnectionMetadata struct {
-	Network         string `json:"network"`
-	Type            string `json:"type"`
-	Host            string `json:"host"`
-	DestinationIP   string `json:"destinationIP"`
-	DestinationPort int    `json:"destinationPort"`
-	SourceIP        string `json:"sourceIP"`
-	SourcePort      int    `json:"sourcePort"`
-	Process         string `json:"process"`
-	ProcessPath     string `json:"processPath"`
+	Network         string    `json:"network"`
+	Type            string    `json:"type"`
+	Host            string    `json:"host"`
+	DestinationIP   string    `json:"destinationIP"`
+	DestinationPort clashPort `json:"destinationPort"`
+	SourceIP        string    `json:"sourceIP"`
+	SourcePort      clashPort `json:"sourcePort"`
+	Process         string    `json:"process"`
+	ProcessPath     string    `json:"processPath"`
 }
 
 type clashConnection struct {
@@ -313,9 +337,9 @@ func (c *clashClient) connections(ctx context.Context) (model.ConnectionSnapshot
 			Type:            m.Type,
 			Host:            m.Host,
 			DestinationIP:   m.DestinationIP,
-			DestinationPort: m.DestinationPort,
+			DestinationPort: int(m.DestinationPort),
 			SourceIP:        m.SourceIP,
-			SourcePort:      m.SourcePort,
+			SourcePort:      int(m.SourcePort),
 			Process:         process,
 			Rule:            cc.Rule,
 			RulePayload:     cc.RulePayload,

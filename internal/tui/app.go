@@ -424,6 +424,9 @@ func (a *app) applyRefresh(r refreshDone) {
 			} else {
 				a.dashboard = r.dashboard
 				a.dashboardErr = ""
+				if r.dashboard != nil {
+					a.dashboardErr = r.dashboard.ConnectionsError
+				}
 			}
 		case tabRequests, tabTraffic:
 			a.connections = r.connections

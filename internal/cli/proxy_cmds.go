@@ -211,19 +211,19 @@ func (a *cliApp) cmdProxy(args []string) error {
 			return apperr.New(apperr.CodeInvalidArgument, "usage: termclash proxy mode [rule|global|direct]")
 		}
 		if len(rest) == 0 {
-			var snapshot model.DashboardSnapshot
-			if err := a.client.CallTimeout(a.context(), rpc.MethodDashboardSnapshot, nil, &snapshot); err != nil {
+			var mode model.ProxyMode
+			if err := a.client.CallTimeout(a.context(), rpc.MethodProxyModeGet, nil, &mode); err != nil {
 				return err
 			}
 			if a.opts.json {
-				return a.emitJSON(snapshot.Mode)
+				return a.emitJSON(mode)
 			}
-			if snapshot.Mode.Supported {
-				fmt.Fprintf(a.out, "Proxy mode: %s (available: %s)\n", textutil.Sanitize(snapshot.Mode.Mode), strings.Join(snapshot.Mode.Modes, ", "))
+			if mode.Supported {
+				fmt.Fprintf(a.out, "Proxy mode: %s (available: %s)\n", textutil.Sanitize(mode.Mode), strings.Join(mode.Modes, ", "))
 			} else {
 				fmt.Fprintf(a.out, "Proxy mode: unsupported")
-				if snapshot.Mode.Reason != "" {
-					fmt.Fprintf(a.out, " - %s", textutil.Sanitize(snapshot.Mode.Reason))
+				if mode.Reason != "" {
+					fmt.Fprintf(a.out, " - %s", textutil.Sanitize(mode.Reason))
 				}
 				fmt.Fprintln(a.out)
 			}

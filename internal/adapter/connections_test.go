@@ -43,7 +43,7 @@ func TestConnectionsMapsClashFieldsAndSortsNewestFirst(t *testing.T) {
 						"destinationIP": "203.0.113.10",
 						"destinationPort": 80,
 						"sourceIP": "127.0.0.1",
-						"sourcePort": 50001,
+						"sourcePort": "50001",
 						"process": "curl",
 						"processPath": "/usr/bin/curl"
 					},
@@ -61,7 +61,7 @@ func TestConnectionsMapsClashFieldsAndSortsNewestFirst(t *testing.T) {
 						"type": "DNS",
 						"host": "new.example",
 						"destinationIP": "198.51.100.7",
-						"destinationPort": 53,
+						"destinationPort": "53",
 						"sourceIP": "127.0.0.1",
 						"sourcePort": 50003,
 						"processPath": "/usr/bin/dig"

@@ -429,7 +429,7 @@ func TestNewV2MethodsWithoutActiveCore(t *testing.T) {
 	if st.SystemProxy.Enabled || st.SystemProxy.Applied || st.SystemProxy.Reason != "" {
 		t.Errorf("fresh Status.SystemProxy = %#v, want disabled and not applied", st.SystemProxy)
 	}
-	if st.SystemProxy.Path != core.DefaultSystemProxyPath {
-		t.Errorf("fresh Status.SystemProxy.Path = %q, want %q", st.SystemProxy.Path, core.DefaultSystemProxyPath)
+	if st.SystemProxy.Path != app.Paths.Root+"/profile.d/termclash-proxy.sh" {
+		t.Errorf("fresh Status.SystemProxy.Path = %q, want %q", st.SystemProxy.Path, app.Paths.Root+"/profile.d/termclash-proxy.sh")
 	}
 }

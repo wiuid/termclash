@@ -61,6 +61,7 @@ const (
 	MethodRequestsClose        = "requests.close"
 	MethodProxyEndpoint        = "proxy.endpoint"
 	MethodDashboardSnapshot    = "dashboard.snapshot"
+	MethodProxyModeGet         = "proxy.mode.get"
 	MethodProxyModeSet         = "proxy.mode.set"
 	MethodSystemProxySet       = "system.proxy.set"
 )

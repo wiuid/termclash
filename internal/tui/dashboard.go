@@ -294,7 +294,7 @@ func (a *app) dashTrafficCard(width int, up bool) []line {
 			{{text: a.tr("无活动核心", "No active core"), style: muted}},
 		}, cardBorder, cardTitle)
 	}
-	if a.dashboard == nil {
+	if a.dashboard == nil || a.dashboardErr != "" {
 		msg := a.tr("正在读取核心流量...", "Reading core traffic...")
 		if a.dashboardErr != "" {
 			msg = a.tr("核心流量不可用", "Core traffic unavailable")
