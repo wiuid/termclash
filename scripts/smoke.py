@@ -67,6 +67,11 @@ def run(root, binaries):
                     rows = data["connections"]["connections"]
                     assert rows and rows[0]["destination_port"] == dest.getsockname()[1]
                     cli("proxy", "groups")
+                    cli("doctor")
+                    cli("logs")
+                    cli("traffic", "history")
+                    if core == "mihomo":
+                        cli("rules", "list")
                     cli("proxy", "mode")
                     cli("traffic")
                     cli("requests")

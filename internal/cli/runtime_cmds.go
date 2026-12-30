@@ -4,8 +4,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/termclash/termclash/internal/apperr"
 	"github.com/termclash/termclash/internal/model"
@@ -84,6 +86,9 @@ func (a *cliApp) cmdDashboard(args []string) error {
 }
 
 func (a *cliApp) cmdTraffic(args []string) error {
+	if len(args) > 0 && args[0] == "history" {
+		return a.inspect("history", args[1:])
+	}
 	if len(args) != 0 {
 		return apperr.New(apperr.CodeInvalidArgument, "traffic takes no arguments")
 	}
@@ -108,6 +113,16 @@ func (a *cliApp) cmdRequests(args []string) error {
 	}
 	sub, rest := args[0], args[1:]
 	switch sub {
+	case "watch":
+		if len(rest) > 0 || a.opts.json {
+			return apperr.New(apperr.CodeInvalidArgument, "connections watch takes no arguments or --json")
+		}
+		for {
+			if err := a.requestsList(nil); err != nil {
+				return err
+			}
+			time.Sleep(2 * time.Second)
+		}
 	case "list":
 		return a.requestsList(rest)
 	case "close":
@@ -390,4 +405,43 @@ func humanBytes(n int64) string {
 		return fmt.Sprintf("%.1f GiB", float64(n)/(1024*1024*1024))
 	}
 	return fmt.Sprintf("%.1f TiB", float64(n)/(1024*1024*1024*1024))
+}
+
+func (a *cliApp) inspect(kind string, args []string) error {
+	p := rpc.InspectParams{Kind: kind}
+	follow := false
+	switch {
+	case kind == "dns" && len(args) == 2 && args[0] == "query" && args[1] != "":
+		p.Arg = args[1]
+	case kind == "logs" && len(args) == 1 && args[0] == "--follow" && !a.opts.json:
+		follow = true
+	case kind == "rules" && len(args) == 1 && args[0] == "list":
+	case kind == "history" && len(args) == 1:
+		p.Arg = args[0]
+	case len(args) == 0 && kind != "dns":
+	default:
+		return apperr.New(apperr.CodeInvalidArgument, "invalid arguments; use help for this command")
+	}
+	var prev []string
+	for {
+		var rows []string
+		if err := a.client.CallTimeout(a.context(), rpc.MethodInspect, p, &rows); err != nil {
+			return err
+		}
+		if a.opts.json {
+			return a.emitJSON(rows)
+		}
+		n := min(len(prev), len(rows))
+		for n > 0 && !slices.Equal(prev[len(prev)-n:], rows[:n]) {
+			n--
+		}
+		for _, line := range rows[n:] {
+			fmt.Fprintln(a.out, textutil.Sanitize(line))
+		}
+		if !follow {
+			return nil
+		}
+		prev = rows
+		time.Sleep(time.Second)
+	}
 }

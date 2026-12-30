@@ -51,6 +51,12 @@ var commandHelps = map[string]helpDoc{
 			"termclash proxy test-all --help",
 		},
 	},
+	"doctor":          {TitleZh: "本地运行诊断", TitleEn: "Check daemon, controller and loopback listeners", Usage: []string{"termclash doctor"}},
+	"logs":            {TitleZh: "查看脱敏日志", TitleEn: "Read the last 200 redacted lines. Follow in text mode.", Usage: []string{"termclash logs [--follow]"}},
+	"rules":           {TitleZh: "列出 Mihomo 规则", TitleEn: "List Mihomo routing rules", Usage: []string{"termclash rules list"}},
+	"dns":             {TitleZh: "使用 Mihomo 查询 A 记录", TitleEn: "Query an A record through Mihomo", Usage: []string{"termclash dns query <domain>"}},
+	"requests watch":  {TitleZh: "连续查看连接", TitleEn: "Poll connections in text mode", Usage: []string{"termclash connections watch"}},
+	"traffic history": {TitleZh: "查看 UTC 流量统计", TitleEn: "View sampled traffic totals in UTC", Usage: []string{"termclash traffic history [day|week|month]"}},
 	"status": {
 		TitleZh: "status — 查看运行状态",
 		TitleEn: "status — show runtime status",
@@ -673,6 +679,12 @@ const globalHelpZh = `TermClash — Linux 终端代理客户端
   proxy test <group> <node> [--url URL]
   proxy test-all [--url URL]     并发全量测试所有策略组中的唯一真实节点
   proxy mode [rule|global|direct] 查看或切换出站模式
+  doctor
+  logs [--follow]
+  rules list
+  dns query <domain>
+  connections watch
+  traffic history [day|week|month]
   requests [list]                列出活动连接（完整连接 ID）
   requests close <connection-id> 关闭活动连接
   traffic                        查看累计流量与活动连接分布
@@ -749,6 +761,12 @@ Proxies and traffic:
   proxy test <group> <node> [--url URL]
   proxy test-all [--url URL]
   proxy mode [rule|global|direct]
+  doctor
+  logs [--follow]
+  rules list
+  dns query <domain>
+  connections watch
+  traffic history [day|week|month]
   requests [list]
   requests close <connection-id>
   traffic

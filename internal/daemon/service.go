@@ -18,6 +18,7 @@ import (
 // interface so dispatch can be tested with a stub; production wiring still
 // passes the concrete *core.Manager.
 type coreAPI interface {
+	Inspect(context.Context, string, string) ([]string, error)
 	ActiveInfo() *model.ActiveInfo
 	LastExit() *model.LastExit
 	ListInfos() []model.CoreInfo
@@ -98,6 +99,12 @@ func (s *Service) resolveID(ctx context.Context, ref string) (string, error) {
 // Dispatch is the complete RPC surface of TermClash.
 func (s *Service) Dispatch(ctx context.Context, method string, params json.RawMessage) (any, error) {
 	switch method {
+	case rpc.MethodInspect:
+		var p rpc.InspectParams
+		if err := decodeParams(params, &p); err != nil {
+			return nil, err
+		}
+		return s.cores.Inspect(ctx, p.Kind, p.Arg)
 	case rpc.MethodStatusGet:
 		return s.status(ctx)
 

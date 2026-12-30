@@ -36,6 +36,7 @@ type Handler interface {
 
 // Method names understood by the daemon.
 const (
+	MethodInspect              = "inspect.get"
 	MethodStatusGet            = "status.get"
 	MethodCoreList             = "core.list"
 	MethodCoreInstall          = "core.install"
@@ -74,6 +75,10 @@ type InstallParams struct {
 	Version string `json:"version"`
 }
 
+type InspectParams struct {
+	Kind string `json:"kind"`
+	Arg  string `json:"arg,omitempty"`
+}
 type RefParams struct {
 	Ref string `json:"ref"`
 }

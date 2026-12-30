@@ -59,6 +59,7 @@ type launchPlan struct {
 
 // Manager is the daemon-side owner of the single active core process.
 type Manager struct {
+	historyMu sync.Mutex
 	p         paths.Paths
 	profiles  *profile.Manager
 	installer *Installer

@@ -68,6 +68,7 @@ func run(args []string) int {
 	schedulerCtx, stopScheduler := context.WithCancel(context.Background())
 	defer stopScheduler()
 	go app.RunScheduler(schedulerCtx, time.Minute)
+	go app.Cores.TrackTraffic(schedulerCtx)
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ctx) }()
