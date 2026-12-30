@@ -711,3 +711,51 @@ func TestProxyEndpointRejectsEmptyRuntimeConfigPath(t *testing.T) {
 		t.Errorf("LocalEndpoint was called %d times without a runtime config path", calls)
 	}
 }
+
+func TestReloadUsesSavedOverrideAndProtectsActiveProfile(t *testing.T) {
+	env := newCoreEnv(t)
+	ctx := context.Background()
+	p := env.add(t, "local", "mode: rule\nrules: [MATCH]\n", model.CoreMihomo)
+	if _, err := env.m.Start(ctx, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.profiles.SetOverride(ctx, p.ID, []byte("mode: direct\nprepend-rules: [first]\n")); err != nil {
+		t.Fatal(err)
+	}
+	if !env.m.ActiveInfo().Pending {
+		t.Fatal("no pending change")
+	}
+	if _, err := env.m.Reload(ctx, "different"); err == nil {
+		t.Fatal("changed wrong profile")
+	}
+	if _, err := env.m.Reload(ctx, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if env.m.ActiveInfo().Pending {
+		t.Fatal("still pending")
+	}
+	data, err := os.ReadFile(env.activeState(t).ConfigPath)
+	if err != nil || !strings.Contains(string(data), "mode: direct") || !strings.Contains(string(data), "first") {
+		t.Fatal("override missing")
+	}
+	if err := env.profiles.SetOverride(ctx, p.ID, []byte("mode: INVALID")); err == nil {
+		t.Fatal("invalid override saved")
+	}
+	_, data, err = env.profiles.Content(ctx, p.ID)
+	if err != nil || !strings.Contains(string(data), "mode: rule") {
+		t.Fatal("source changed")
+	}
+	if err := env.profiles.SetOverride(ctx, p.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.profiles.Replace(ctx, p.ID, []byte("mode: global\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.m.Reload(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	data, err = os.ReadFile(env.activeState(t).ConfigPath)
+	if err != nil || !strings.Contains(string(data), "mode: global") {
+		t.Fatal("reload missed changes")
+	}
+}

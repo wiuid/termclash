@@ -117,6 +117,16 @@ func (a *cliApp) cmdCore(args []string) error {
 		fmt.Fprintln(a.out, result.Message)
 		return nil
 
+	case "reload":
+		if len(rest) != 0 {
+			return apperr.New(apperr.CodeInvalidArgument, "core reload takes no arguments")
+		}
+		var info model.ActiveInfo
+		if err := a.client.CallTimeout(a.context(), rpc.MethodCoreReload, nil, &info); err != nil {
+			return err
+		}
+		a.printActive("Reloaded", info)
+		return nil
 	case "restart":
 		if len(rest) != 0 {
 			return apperr.New(apperr.CodeInvalidArgument, "core restart takes no arguments")

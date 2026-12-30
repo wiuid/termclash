@@ -84,6 +84,7 @@ type Backup struct {
 // process. APISecret is persisted in a 0600 state file and is never returned
 // to CLI/TUI clients.
 type ActiveRuntime struct {
+	Revision    int64     `json:"revision,omitempty"`
 	Core        CoreType  `json:"core"`
 	ProfileID   string    `json:"profile_id"`
 	ProfileName string    `json:"profile_name,omitempty"`
@@ -98,6 +99,7 @@ type ActiveRuntime struct {
 
 // ActiveInfo is the client-safe view of ActiveRuntime.
 type ActiveInfo struct {
+	Pending     bool      `json:"pending,omitempty"`
 	Core        CoreType  `json:"core"`
 	ProfileID   string    `json:"profile_id"`
 	ProfileName string    `json:"profile_name"`

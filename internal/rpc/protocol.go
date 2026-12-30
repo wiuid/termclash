@@ -41,6 +41,8 @@ const (
 	MethodCoreInstall          = "core.install"
 	MethodCoreStart            = "core.start"
 	MethodCoreStop             = "core.stop"
+	MethodCoreReload           = "core.reload"
+	MethodProfileOverride      = "profile.override"
 	MethodCoreRestart          = "core.restart"
 	MethodCoreSwitch           = "core.switch"
 	MethodProfileList          = "profile.list"
@@ -165,7 +167,7 @@ func MethodTimeout(method string) time.Duration {
 	switch method {
 	case MethodCoreInstall:
 		return 20 * time.Minute
-	case MethodCoreStart, MethodCoreRestart, MethodCoreStop, MethodCoreSwitch:
+	case MethodCoreReload, MethodProfileOverride, MethodCoreStart, MethodCoreRestart, MethodCoreStop, MethodCoreSwitch:
 		return 2 * time.Minute
 	case MethodProfileAddURL, MethodProfileUpdate, MethodProfileRestore, MethodProfileReplace, MethodProfileValidate, MethodProfileImport:
 		return 2 * time.Minute

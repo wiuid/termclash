@@ -139,7 +139,35 @@ func (a *cliApp) cmdProfile(args []string) error {
 		fmt.Fprintf(a.out, "Imported profile %s %q for %s (validated with the installed core)\n", result.ID, result.Name, result.CoreType)
 		return nil
 
+	case "override":
+		if len(rest) != 2 {
+			return apperr.New(apperr.CodeInvalidArgument, "profile override <id|name> <file|--clear>")
+		}
+		var data []byte
+		if rest[1] != "--clear" {
+			b, err := os.ReadFile(rest[1])
+			if err != nil {
+				return err
+			}
+			if len(b) == 0 || len(b) > profile.MaxConfigBytes {
+				return apperr.New(apperr.CodeInvalidArgument, "empty or oversized override")
+			}
+			data = b
+		}
+		var res model.OperationResult
+		if err := a.client.CallTimeout(a.context(), rpc.MethodProfileOverride, rpc.ReplaceParams{ID: rest[0], Content: data}, &res); err != nil {
+			return err
+		}
+		if a.opts.json {
+			return a.emitJSON(res)
+		}
+		fmt.Fprintln(a.out, res.Message)
+		return nil
 	case "update":
+		apply := len(rest) == 2 && rest[1] == "--apply"
+		if apply {
+			rest = rest[:1]
+		}
 		ref, err := oneRef(rest, "profile update <id|name>")
 		if err != nil {
 			return err
@@ -148,10 +176,17 @@ func (a *cliApp) cmdProfile(args []string) error {
 		if err := a.client.CallTimeout(a.context(), rpc.MethodProfileUpdate, rpc.IDParams{ID: ref}, &result); err != nil {
 			return err
 		}
+		if apply {
+			var info model.ActiveInfo
+			if err := a.client.CallTimeout(a.context(), rpc.MethodCoreReload, rpc.IDParams{ID: result.ID}, &info); err != nil {
+				return err
+			}
+		}
 		if a.opts.json {
+			result.SourceURL = safety.RedactURL(result.SourceURL)
 			return a.emitJSON(result)
 		}
-		fmt.Fprintf(a.out, "Updated profile %s %q from its subscription; validated and activated atomically.\n", result.ID, result.Name)
+		fmt.Fprintf(a.out, "Saved profile %s %q. Applied: %t.\n", result.ID, result.Name, apply)
 		return nil
 
 	case "validate":

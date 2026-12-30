@@ -23,6 +23,7 @@ type coreAPI interface {
 	ListInfos() []model.CoreInfo
 	Start(ctx context.Context, profileRef string) (model.ActiveInfo, error)
 	Stop(ctx context.Context) (bool, error)
+	Reload(ctx context.Context, expected string) (model.ActiveInfo, error)
 	Restart(ctx context.Context) (model.ActiveInfo, error)
 	Switch(ctx context.Context, coreType model.CoreType, profileRef string) (model.ActiveInfo, error)
 	ActiveProfileID() string
@@ -131,6 +132,25 @@ func (s *Service) Dispatch(ctx context.Context, method string, params json.RawMe
 			msg = "no core was running"
 		}
 		return rpc.StopResult{Stopped: stopped, Message: msg}, nil
+	case rpc.MethodCoreReload:
+		var p rpc.IDParams
+		if err := decodeParams(params, &p); err != nil {
+			return nil, err
+		}
+		return s.cores.Reload(ctx, p.ID)
+	case rpc.MethodProfileOverride:
+		var p rpc.ReplaceParams
+		if err := decodeParams(params, &p); err != nil {
+			return nil, err
+		}
+		id, err := s.resolveID(ctx, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		if err = s.profiles.SetOverride(ctx, id, p.Content); err != nil {
+			return nil, err
+		}
+		return model.OperationResult{Changed: true, Message: "Override saved. Reload the active profile to apply."}, nil
 	case rpc.MethodCoreRestart:
 		return s.cores.Restart(ctx)
 	case rpc.MethodCoreSwitch:

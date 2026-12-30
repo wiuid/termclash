@@ -256,6 +256,9 @@ func (a *app) dashboardStatusLine(active bool) line {
 	if !active {
 		return line{{text: a.tr("提示  按 Enter/空格 或点击右侧按钮直接启动；s 选择配置。", "Tip  Press Enter/Space or click the button to start; s picks a profile."), style: muted}}
 	}
+	if a.status != nil && a.status.Active != nil && a.status.Active.Pending {
+		return styled(a.tr("配置已变更，按 a 应用", "Changes pending. Press a to apply."), accent)
+	}
 	if a.dashboardErr != "" {
 		return line{{text: a.tr("核心数据不可用：", "Core data unavailable: ") + textutil.Truncate(a.dashboardErr, 34), style: bad}}
 	}

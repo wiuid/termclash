@@ -87,6 +87,7 @@ var commandHelps = map[string]helpDoc{
 			{Name: "install", Zh: "下载、校验并安装官方内核", En: "download, verify and install an official core"},
 			{Name: "start", Zh: "启动一个 Profile；省略参数时自动选择上次或唯一配置", En: "start a profile; without a reference, use the last-used or only profile"},
 			{Name: "stop", Zh: "优雅停止当前内核", En: "gracefully stop the active core"},
+			{Name: "reload", Zh: "重新应用配置", En: "apply saved changes"},
 			{Name: "restart", Zh: "重启当前内核并等待健康检查", En: "restart the active core and wait for health"},
 			{Name: "switch", Zh: "事务式切换内核/配置，失败自动回滚", En: "transactionally switch core/profile with automatic rollback"},
 		},
@@ -143,6 +144,8 @@ var commandHelps = map[string]helpDoc{
 		DescEn:  "Gracefully stop the active core; profiles and backups are preserved.",
 		Usage:   []string{"termclash core stop"},
 	},
+	"core reload":      {TitleZh: "重新应用配置", TitleEn: "Reload the active profile", DescZh: "重新读取磁盘配置和覆写，失败时尝试回滚。连接会中断。", DescEn: "Apply saved changes with rollback. Interrupts connections.", Usage: []string{"termclash core reload"}},
+	"profile override": {TitleZh: "本地覆写", TitleEn: "Local overrides", DescZh: "映射合并，列表替换，null 删除键。保存后使用 core reload。", DescEn: "Merge maps, replace lists and delete keys with null. Run core reload to apply.", Usage: []string{"termclash profile override <id|name> <file|--clear>"}},
 	"core restart": {
 		TitleZh: "core restart — 重启内核",
 		TitleEn: "core restart — restart the core",
@@ -226,7 +229,7 @@ var commandHelps = map[string]helpDoc{
 		TitleEn: "profile update — update a subscription",
 		DescZh:  "重新下载 URL 订阅；只有下载和校验都成功才原子替换旧配置，并自动保留备份。",
 		DescEn:  "Re-download a URL subscription; replace the old config atomically only after validation and keep a backup.",
-		Usage:   []string{"termclash profile update <id|name>"},
+		Usage:   []string{"termclash profile update <id|name> [--apply]"},
 		Args:    []helpEntry{{Name: "<id|name>", Zh: "Profile ID 或唯一名称", En: "profile ID or unique name"}},
 	},
 	"profile validate": {
@@ -646,6 +649,7 @@ const globalHelpZh = `TermClash — Linux 终端代理客户端
   core install <mihomo|sing-box> [--version latest|vX.Y.Z]
   core start [<id|name>]         启动内核；省略时自动选择上次或唯一配置
   core stop                      停止当前内核
+  core reload                    重新应用配置
   core restart                   重启当前内核并等待健康检查
   core switch <mihomo|sing-box> [--profile <id|name>]
 
@@ -653,7 +657,8 @@ const globalHelpZh = `TermClash — Linux 终端代理客户端
   profile list                   列出所有配置
   profile add-url --name NAME --url URL --core CORE [--auto-update] [--interval MINUTES]
   profile import --name NAME --file PATH --core CORE
-  profile update <id|name>       从订阅地址更新
+  profile override <id|name> <file|--clear>
+  profile update <id|name> [--apply]       从订阅地址更新
   profile validate <id|name>     使用目标内核校验
   profile edit <id|name>         使用 $VISUAL/$EDITOR 编辑
   profile backups <id|name>      列出历史备份
@@ -720,6 +725,7 @@ Cores:
   core install <mihomo|sing-box> [--version latest|vX.Y.Z]
   core start [<profile-id|name>]   omit the profile to use the last-used or only profile
   core stop
+  core reload
   core restart
   core switch <mihomo|sing-box> [--profile <id|name>]
 
@@ -727,7 +733,8 @@ Profiles:
   profile list
   profile add-url --name NAME --url URL --core CORE [--auto-update] [--interval MINUTES]
   profile import --name NAME --file PATH --core CORE
-  profile update <id|name>
+  profile override <id|name> <file|--clear>
+  profile update <id|name> [--apply]
   profile validate <id|name>
   profile edit <id|name>
   profile backups <id|name>

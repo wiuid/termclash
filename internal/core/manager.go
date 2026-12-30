@@ -46,6 +46,7 @@ type running struct {
 }
 
 type launchPlan struct {
+	revision    int64
 	core        model.CoreType
 	profileID   string
 	profileName string
@@ -238,7 +239,9 @@ func (m *Manager) activeInfoLocked() *model.ActiveInfo {
 		return nil
 	}
 	a := m.current.active
-	return activeInfo(a)
+	info := activeInfo(a)
+	info.Pending = a.Revision != m.profiles.Revision(model.Profile{ID: a.ProfileID, CoreType: a.Core})
+	return info
 }
 
 // ActiveProfileID returns the profile currently in use, or "".
@@ -366,7 +369,16 @@ func (m *Manager) preparePlanLocked(ctx context.Context, p model.Profile, apiPor
 	if err != nil {
 		return launchPlan{}, err
 	}
-	if err := ad.BuildRuntime(m.profiles.ConfigPath(p), runtimePath, apiPort, secret); err != nil {
+	data, revision, err := m.profiles.Effective(p)
+	if err != nil {
+		return launchPlan{}, err
+	}
+	src := runtimePath + ".source"
+	if err = fsutil.WriteFileAtomic(src, data, 0600); err != nil {
+		return launchPlan{}, err
+	}
+	defer os.Remove(src)
+	if err := ad.BuildRuntime(src, runtimePath, apiPort, secret); err != nil {
 		_ = os.Remove(runtimePath)
 		return launchPlan{}, apperr.Wrap(apperr.CodeValidationFailed, err, "could not prepare %s runtime configuration", p.CoreType)
 	}
@@ -375,7 +387,7 @@ func (m *Manager) preparePlanLocked(ctx context.Context, p model.Profile, apiPor
 		return launchPlan{}, err
 	}
 	return launchPlan{
-		core:        p.CoreType,
+		revision: revision, core: p.CoreType,
 		profileID:   p.ID,
 		profileName: p.Name,
 		runtimePath: runtimePath,
@@ -542,7 +554,7 @@ func (m *Manager) launchPreparedLocked(ctx context.Context, plan launchPlan) (*r
 		return nil, model.ActiveRuntime{}, apperr.Wrap(apperr.CodeFailedPrecondition, err, "could not start %s", plan.core)
 	}
 	active := model.ActiveRuntime{
-		Core:        plan.core,
+		Revision: plan.revision, Core: plan.core,
 		ProfileID:   plan.profileID,
 		ProfileName: plan.profileName,
 		PID:         proc.PID(),
@@ -707,7 +719,7 @@ func (m *Manager) rollbackPlanLocked(a model.ActiveRuntime) (launchPlan, error) 
 		return launchPlan{}, apperr.Wrap(apperr.CodeFailedPrecondition, err, "could not back up the current runtime before switching")
 	}
 	return launchPlan{
-		core:        a.Core,
+		revision: a.Revision, core: a.Core,
 		profileID:   a.ProfileID,
 		profileName: a.ProfileName,
 		runtimePath: dest,
@@ -725,6 +737,21 @@ func (m *Manager) rollbackPlanLocked(a model.ActiveRuntime) (launchPlan, error) 
 func (m *Manager) Switch(ctx context.Context, coreType model.CoreType, profileRef string) (model.ActiveInfo, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.switchLocked(ctx, coreType, profileRef)
+}
+
+// Reload checks the expected ID under the switch lock so a concurrent switch
+// cannot silently bring back an older profile.
+func (m *Manager) Reload(ctx context.Context, expected string) (model.ActiveInfo, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.current == nil || (expected != "" && expected != m.current.active.ProfileID) {
+		return model.ActiveInfo{}, apperr.New(apperr.CodeFailedPrecondition, "requested profile is not active")
+	}
+	a := m.current.active
+	return m.switchLocked(ctx, a.Core, a.ProfileID)
+}
+func (m *Manager) switchLocked(ctx context.Context, coreType model.CoreType, profileRef string) (model.ActiveInfo, error) {
 	if !coreType.Valid() {
 		return model.ActiveInfo{}, apperr.New(apperr.CodeInvalidArgument, "unsupported core %q", coreType)
 	}

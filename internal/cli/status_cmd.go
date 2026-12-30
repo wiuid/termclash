@@ -22,6 +22,9 @@ func (a *cliApp) cmdStatus(args []string) error {
 	}
 	fmt.Fprintf(a.out, "TermClash %s  ·  daemon started %s\n", st.Version, formatTime(st.StartedAt))
 	if st.Active != nil {
+		if st.Active.Pending {
+			fmt.Fprintln(a.out, "Pending   run termclash core reload to apply saved changes")
+		}
 		name := st.Active.ProfileName
 		if name == "" {
 			name = st.Active.ProfileID

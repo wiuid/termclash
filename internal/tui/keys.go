@@ -93,6 +93,9 @@ func (a *app) activeCoreOrDefault() model.CoreType {
 	return a.selectedCore()
 }
 
+func (a *app) promptApply(id string) {
+	a.openConfirmWithTarget("reload", id, a.tr("立即应用已保存配置？连接会短暂中断，取消可稍后按 a 应用。", "Apply saved changes now? Connections will be interrupted. Cancel to apply later with a."))
+}
 func (a *app) handleDashboardKey(k keyEvent) {
 	controls := a.dashboardControls()
 	if len(controls) == 0 {
@@ -115,6 +118,10 @@ func (a *app) handleDashboardKey(k keyEvent) {
 			a.activateDashboardControl(controls[a.dashFocus])
 		case 's', 'S':
 			a.openCorePicker(a.activeCoreOrDefault())
+		case 'a', 'A':
+			if a.status != nil && a.status.Active != nil {
+				a.promptApply(a.status.Active.ProfileID)
+			}
 		case 'x', 'X':
 			a.stopCoreDirect()
 		case 'r', 'R':
@@ -207,7 +214,11 @@ func (a *app) handleProfilesKey(k keyEvent) {
 				func(ctx context.Context) error {
 					var updated model.Profile
 					return a.client.Call(ctx, rpc.MethodProfileUpdate, rpc.IDParams{ID: id}, &updated)
-				}, nil)
+				}, func(app *app) {
+					if app.status != nil && app.status.Active != nil && app.status.Active.ProfileID == id {
+						app.promptApply(id)
+					}
+				})
 		case 'v', 'V':
 			p, ok := a.selectedProfile()
 			if !ok {
@@ -910,6 +921,11 @@ func (a *app) confirmChoice(confirm bool) {
 	action, target := m.action, m.targetID
 	a.modal = nil
 	switch action {
+	case "reload":
+		a.startAction(a.tr("正在应用配置", "Applying profile"), a.tr("已应用", "Applied"), rpc.MethodTimeout(rpc.MethodCoreReload)+time.Second, func(ctx context.Context) error {
+			var info model.ActiveInfo
+			return a.client.Call(ctx, rpc.MethodCoreReload, rpc.IDParams{ID: target}, &info)
+		}, nil)
 	case "stop":
 		a.startAction(a.tr("正在优雅停止核心...", "Stopping the core gracefully..."), a.tr("核心已停止；配置和备份保持不变。", "Core stopped; profiles and backups are unchanged."), rpc.MethodTimeout(rpc.MethodCoreStop)+10*time.Second,
 			func(ctx context.Context) error {
