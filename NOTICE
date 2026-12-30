@@ -1,0 +1,19 @@
+TermClash
+Copyright 2026 TermClash contributors
+
+This product's TUI information architecture and card-based visual language are
+inspired by FlClash (https://github.com/concord-net/FlClash, GPL-3.0).
+No FlClash source code, icons, fonts, images or other assets are included in
+this repository, and TermClash's own implementation is licensed under the
+Apache License 2.0.
+
+The TermClash source repository does not vendor the Mihomo or sing-box source
+or binaries. Self-contained release bundles built with `make bundle`
+redistribute the unmodified official binaries of Mihomo (GPL-3.0) and
+sing-box (GPL-3.0 with additional terms) under their own licenses. License
+texts, exact source locations and third-party notices accompany those bundles;
+see THIRD_PARTY_NOTICES.md and licenses/. Their licenses and trademarks remain
+with their respective projects.
+
+Third-party Go dependencies are identified in go.mod and go.sum; their license
+texts are available from their upstream module repositories.

@@ -1,0 +1,5 @@
+/bin/
+/dist/
+/dev-state/
+__pycache__/
+*.pyc
