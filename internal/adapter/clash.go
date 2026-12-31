@@ -68,7 +68,7 @@ func newClashClient(apiAddr, secret string) (*clashClient, error) {
 	return &clashClient{
 		baseURL: "http://" + apiAddr,
 		secret:  secret,
-		http:    &http.Client{Transport: tr, Timeout: 30 * time.Second},
+		http:    &http.Client{Transport: tr, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
 
@@ -107,6 +107,9 @@ func (c *clashClient) do(ctx context.Context, method, path string, query url.Val
 	}
 	if len(data) > maxAPIResponse {
 		return nil, resp.StatusCode, fmt.Errorf("core API response exceeds %d bytes", maxAPIResponse)
+	}
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return nil, resp.StatusCode, errors.New("refused controller redirect")
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		msg := ""

@@ -109,6 +109,7 @@ func (m *Manager) doctor(ctx context.Context) []string {
 		return append(out, "WARN  no active core; use core start")
 	}
 	out = append(out, fmt.Sprintf("OK    %s %s", a.Core, a.Version))
+	out = append(out, fmt.Sprintf("INFO  managed TUN=%t  auto-route=%t", a.TUNBackup != "", a.Routed))
 	check("controller", ad.Health(ctx, a.APIAddr, a.APISecret) == nil)
 	_, err = m.Connections(ctx)
 	check("connection API", err == nil)

@@ -51,7 +51,7 @@ var commandHelps = map[string]helpDoc{
 			"termclash proxy test-all --help",
 		},
 	},
-	"doctor":          {TitleZh: "本地运行诊断", TitleEn: "Check daemon, controller and loopback listeners", Usage: []string{"termclash doctor"}},
+	"doctor":          {TitleZh: "本地运行诊断", TitleEn: "Check daemon, controller and loopback listeners", Usage: []string{"termclash doctor [--probe URL]"}},
 	"logs":            {TitleZh: "查看脱敏日志", TitleEn: "Read the last 200 redacted lines. Follow in text mode.", Usage: []string{"termclash logs [--follow]"}},
 	"rules":           {TitleZh: "列出 Mihomo 规则", TitleEn: "List Mihomo routing rules", Usage: []string{"termclash rules list"}},
 	"dns":             {TitleZh: "使用 Mihomo 查询 A 记录", TitleEn: "Query an A record through Mihomo", Usage: []string{"termclash dns query <domain>"}},
@@ -684,7 +684,7 @@ const globalHelpZh = `TermClash — Linux 终端代理客户端
   tun [status|check|on|off|confirm] [--route <management-ip>]
   backup create|verify <file>
   backup restore <file> <new-directory>
-  doctor
+  doctor [--probe URL]
   logs [--follow]
   rules list
   dns query <domain>
@@ -769,7 +769,7 @@ Proxies and traffic:
   tun [status|check|on|off|confirm] [--route <management-ip>]
   backup create|verify <file>
   backup restore <file> <new-directory>
-  doctor
+  doctor [--probe URL]
   logs [--follow]
   rules list
   dns query <domain>
