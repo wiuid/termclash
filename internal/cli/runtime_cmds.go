@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"sort"
 	"strings"
@@ -444,4 +445,48 @@ func (a *cliApp) inspect(kind string, args []string) error {
 		prev = rows
 		time.Sleep(time.Second)
 	}
+}
+
+func (a *cliApp) cmdTUN(args []string) error {
+	if len(args) == 0 || len(args) == 1 && args[0] == "status" {
+		var st model.Status
+		if err := a.client.CallTimeout(a.context(), rpc.MethodStatusGet, nil, &st); err != nil {
+			return err
+		}
+		var active model.ActiveInfo
+		if st.Active != nil {
+			active = *st.Active
+		}
+		if a.opts.json {
+			return a.emitJSON(map[string]any{"managed_tun": active.ManagedTUN, "routed": active.Routed, "trial_until": active.TrialUntil})
+		}
+		fmt.Fprintf(a.out, "Managed TUN: %t  auto-route: %t\n", active.ManagedTUN, active.Routed)
+		if active.TrialUntil != 0 {
+			fmt.Fprintln(a.out, "Confirm by", time.Unix(active.TrialUntil, 0))
+		}
+		return nil
+	}
+	p := rpc.TUNParams{Action: args[0]}
+	if len(args) == 3 && args[1] == "--route" && args[2] != "" && (p.Action == "check" || p.Action == "on") {
+		p.Exclude = args[2]
+		if fields := strings.Fields(os.Getenv("SSH_CONNECTION")); len(fields) > 0 && fields[0] != p.Exclude {
+			return apperr.New(apperr.CodeInvalidArgument, "management IP must match your SSH peer")
+		}
+	} else if len(args) != 1 {
+		return apperr.New(apperr.CodeInvalidArgument, "usage: tun check|on [--route <management-ip>]")
+	}
+	switch p.Action {
+	case "check", "on", "off", "confirm":
+	default:
+		return apperr.New(apperr.CodeInvalidArgument, "unknown tun command")
+	}
+	var res model.OperationResult
+	if err := a.client.CallTimeout(a.context(), rpc.MethodTUN, p, &res); err != nil {
+		return err
+	}
+	if a.opts.json {
+		return a.emitJSON(res)
+	}
+	fmt.Fprintln(a.out, res.Message)
+	return nil
 }

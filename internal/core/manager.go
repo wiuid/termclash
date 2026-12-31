@@ -46,6 +46,9 @@ type running struct {
 }
 
 type launchPlan struct {
+	backup      string
+	until       int64
+	routed      bool
 	revision    int64
 	core        model.CoreType
 	profileID   string
@@ -179,6 +182,7 @@ func (m *Manager) recoverOnStartup() error {
 		rp := &running{proc: proc, active: *a}
 		m.current = rp
 		go m.watch(rp)
+		m.scheduleTUNLocked()
 		// The reattached runtime is healthy: re-apply the persisted env file, or
 		// remove a stale file when the preference is disabled.
 		m.applySystemProxyLocked()
@@ -217,6 +221,7 @@ func (m *Manager) recoverOnStartup() error {
 
 func activeInfo(a model.ActiveRuntime) *model.ActiveInfo {
 	return &model.ActiveInfo{
+		ManagedTUN: a.TUNBackup != "", TrialUntil: a.TrialUntil, Routed: a.Routed,
 		Core:        a.Core,
 		ProfileID:   a.ProfileID,
 		ProfileName: a.ProfileName,
@@ -554,6 +559,7 @@ func (m *Manager) launchPreparedLocked(ctx context.Context, plan launchPlan) (*r
 		return nil, model.ActiveRuntime{}, apperr.Wrap(apperr.CodeFailedPrecondition, err, "could not start %s", plan.core)
 	}
 	active := model.ActiveRuntime{
+		TUNBackup: plan.backup, TrialUntil: plan.until, Routed: plan.routed,
 		Revision: plan.revision, Core: plan.core,
 		ProfileID:   plan.profileID,
 		ProfileName: plan.profileName,
@@ -625,6 +631,9 @@ func (m *Manager) watch(rp *running) {
 		m.logger.Error("could not persist core exit state", "error", safety.SafeErr(err))
 	}
 	_ = os.Remove(a.ConfigPath)
+	if a.TUNBackup != "" {
+		_ = os.Remove(a.TUNBackup)
+	}
 	m.logger.Warn("managed core exited unexpectedly", "core", a.Core, "profile", a.ProfileID, "pid", a.PID, "error", reason)
 }
 
@@ -693,6 +702,9 @@ func (m *Manager) stopLocked(ctx context.Context, reason string) (bool, error) {
 	// active. The next successful start re-applies it automatically.
 	m.applySystemProxyLocked()
 	_ = os.Remove(a.ConfigPath)
+	if a.TUNBackup != "" && reason != "TUN restore" {
+		_ = os.Remove(a.TUNBackup)
+	}
 	if err := m.saveStateLocked(); err != nil {
 		m.logger.Error("core stopped but state could not be saved", "error", safety.SafeErr(err))
 		return true, apperr.Wrap(apperr.CodeInternal, err, "core stopped but daemon state could not be saved")
@@ -763,6 +775,9 @@ func (m *Manager) Reload(ctx context.Context, expected string) (model.ActiveInfo
 	return m.switchLocked(ctx, a.Core, a.ProfileID)
 }
 func (m *Manager) switchLocked(ctx context.Context, coreType model.CoreType, profileRef string) (model.ActiveInfo, error) {
+	if m.current != nil && m.current.active.TUNBackup != "" {
+		return model.ActiveInfo{}, apperr.New(apperr.CodeFailedPrecondition, "disable managed TUN before switching")
+	}
 	if !coreType.Valid() {
 		return model.ActiveInfo{}, apperr.New(apperr.CodeInvalidArgument, "unsupported core %q", coreType)
 	}
@@ -860,6 +875,9 @@ func (m *Manager) Restart(ctx context.Context) (model.ActiveInfo, error) {
 		return model.ActiveInfo{}, apperr.Hint(apperr.New(apperr.CodeFailedPrecondition, "no core is running"), "Start one with 'termclash core start <profile>'.")
 	}
 	old := m.current.active
+	if old.TUNBackup != "" {
+		return model.ActiveInfo{}, apperr.New(apperr.CodeFailedPrecondition, "disable managed TUN before restarting")
+	}
 	plan, err := m.rollbackPlanLocked(old)
 	if err != nil {
 		return model.ActiveInfo{}, err

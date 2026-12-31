@@ -277,7 +277,7 @@ func (a *app) hintsLine(w int) line {
 	var s string
 	switch a.tab {
 	case tabDashboard:
-		s = a.tr("<>/^v 选控件  Enter/空格 激活  s 选配置  x 停止  r 重启  ? 帮助", "<>/^v controls  Enter/Space activate  s profile  x stop  r restart  ? help")
+		s = a.tr("n TUN  a 应用  Enter/空格 激活  s 选配置  x 停止  r 重启  ? 帮助", "n TUN  a apply  Enter/Space activate  s profile  x stop  r restart  ? help")
 	case tabProfiles:
 		s = a.tr("^v 选择  a 添加  i 导入  u 更新  b 备份  d 删除  ? 帮助", "^v select  a add  i import  u update  b backups  d delete  ? help")
 	case tabProxies:

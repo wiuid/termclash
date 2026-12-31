@@ -19,6 +19,7 @@ def listener():
 
 
 def run(root, binaries):
+    os.environ.pop("SSH_CONNECTION", None)
     endpoint = root / "run/termclashd.sock"
 
     def cli(*args):
@@ -54,6 +55,8 @@ def run(root, binaries):
             path.write_text(json.dumps(config))
             cli("profile", "import", "--name", core, "--core", core, "--file", path)
             cli("core", "start", core)
+            cli("tun", "check")
+            cli("tun", "check", "--route", "192.0.2.1")
             cli("dashboard")
             with listener() as dest, socket.create_connection(("127.0.0.1", port), 5) as client:
                 addr = "127.0.0.1:%d" % dest.getsockname()[1]

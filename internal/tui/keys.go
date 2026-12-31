@@ -123,6 +123,18 @@ func (a *app) handleDashboardKey(k keyEvent) {
 			a.activateDashboardControl(controls[a.dashFocus])
 		case 's', 'S':
 			a.openCorePicker(a.activeCoreOrDefault())
+		case 'n', 'N':
+			if a.status == nil || a.status.Active == nil {
+				return
+			}
+			active := a.status.Active
+			if k.r == 'N' && active.TrialUntil != 0 {
+				a.openConfirmWithTarget("tun", "confirm", a.tr("已验证远程连接？确认后不再自动回滚。", "Verified remote access? Confirmation cancels automatic rollback."))
+			} else if active.ManagedTUN {
+				a.openConfirmWithTarget("tun", "off", a.tr("关闭 TUN，恢复原运行配置？", "Disable TUN and restore previous runtime?"))
+			} else if k.r == 'n' {
+				a.openConfirmWithTarget("tun", "on", a.tr("试开 TUN，不修改默认路由。会中断连接，60 秒内按 N 确认，否则自动恢复。", "Try TUN without automatic routes? Connections will drop. Confirm with N within 60s or it reverts."))
+			}
 		case 'a', 'A':
 			if a.status != nil && a.status.Active != nil {
 				a.promptApply(a.status.Active.ProfileID)
@@ -962,6 +974,11 @@ func (a *app) confirmChoice(confirm bool) {
 	action, target := m.action, m.targetID
 	a.modal = nil
 	switch action {
+	case "tun":
+		var res model.OperationResult
+		a.startAction("TUN…", "", rpc.MethodTimeout(rpc.MethodTUN)+time.Second, func(ctx context.Context) error {
+			return a.client.Call(ctx, rpc.MethodTUN, rpc.TUNParams{Action: target}, &res)
+		}, func(b *app) { b.setNotice(res.Message, false) })
 	case "reload":
 		a.startAction(a.tr("正在应用配置", "Applying profile"), a.tr("已应用", "Applied"), rpc.MethodTimeout(rpc.MethodCoreReload)+time.Second, func(ctx context.Context) error {
 			var info model.ActiveInfo

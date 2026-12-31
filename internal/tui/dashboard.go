@@ -256,6 +256,12 @@ func (a *app) dashboardStatusLine(active bool) line {
 	if !active {
 		return line{{text: a.tr("提示  按 Enter/空格 或点击右侧按钮直接启动；s 选择配置。", "Tip  Press Enter/Space or click the button to start; s picks a profile."), style: muted}}
 	}
+	if a.status != nil && a.status.Active != nil && a.status.Active.ManagedTUN {
+		if a.status.Active.TrialUntil != 0 {
+			return styled(a.tr("TUN 试用 · N 确认 · n 恢复", "TUN trial · N confirm · n revert"), accent)
+		}
+		return styled(a.tr("TUN 已启用 · n 关闭", "TUN enabled · n disable"), good)
+	}
 	if a.status != nil && a.status.Active != nil && a.status.Active.Pending {
 		return styled(a.tr("配置已变更，按 a 应用", "Changes pending. Press a to apply."), accent)
 	}
@@ -281,7 +287,7 @@ func (a *app) dashboardStatusLine(active bool) line {
 }
 
 func (a *app) dashboardShellHintLine() line {
-	return line{{text: a.tr("终端代理  eval \"$(sudo termclash env)\"  -  TUN 见 Profile 配置", "Shell proxy  eval \"$(sudo termclash env)\"  -  TUN via Profile"), style: muted}}
+	return line{{text: a.tr("终端代理  eval \"$(sudo termclash env)\"  -  n TUN · a 应用", "Shell proxy  eval \"$(sudo termclash env)\"  -  n TUN · a apply"), style: muted}}
 }
 
 func (a *app) dashTrafficCard(width int, up bool) []line {

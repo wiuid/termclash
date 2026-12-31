@@ -36,6 +36,7 @@ type Handler interface {
 
 // Method names understood by the daemon.
 const (
+	MethodTUN                  = "tun.set"
 	MethodInspect              = "inspect.get"
 	MethodStatusGet            = "status.get"
 	MethodCoreList             = "core.list"
@@ -75,6 +76,10 @@ type InstallParams struct {
 	Version string `json:"version"`
 }
 
+type TUNParams struct {
+	Action  string `json:"action"`
+	Exclude string `json:"exclude,omitempty"`
+}
 type InspectParams struct {
 	Kind string `json:"kind"`
 	Arg  string `json:"arg,omitempty"`
@@ -172,7 +177,7 @@ func MethodTimeout(method string) time.Duration {
 	switch method {
 	case MethodCoreInstall:
 		return 20 * time.Minute
-	case MethodCoreReload, MethodProfileOverride, MethodCoreStart, MethodCoreRestart, MethodCoreStop, MethodCoreSwitch:
+	case MethodTUN, MethodCoreReload, MethodProfileOverride, MethodCoreStart, MethodCoreRestart, MethodCoreStop, MethodCoreSwitch:
 		return 2 * time.Minute
 	case MethodProfileAddURL, MethodProfileUpdate, MethodProfileRestore, MethodProfileReplace, MethodProfileValidate, MethodProfileImport:
 		return 2 * time.Minute
