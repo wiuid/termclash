@@ -12,6 +12,19 @@
 - 使用临时 HTTP 服务更新 Mihomo 订阅，验证 `--apply` 后活动模式从 rule 变为 direct，且产生备份。离线归档创建、验证和三份配置恢复通过。
 - DNS 响应和可选 HTTP 探测使用本地模拟服务。TUI 预览见 [终端记录](TERMINAL.md)。
 
+### 发布与本机升级验收
+
+- 发布构建来自 `750620f`。在 Linux amd64 上执行 `make build bundle`，复用通过锁文件检查的已暂存内核。两个架构的归档均通过外层 SHA-256 校验。amd64 解包后通过内层校验和安装器 `--dry-run`。
+- `scripts/stage-release.py` 已刷新相邻部署目录。原先失败的 README 校验已恢复，部署目录校验清单全部通过。开发目录、部署目录、系统安装目录的两份程序逐字节一致。
+- Rocky Linux 10.1 上使用 `scripts/deploy-dev.sh --no-build` 从 dev.5 升级到 dev.6，保留旧二进制并恢复活动配置和系统代理。守护进程返回 dev.6，Mihomo v1.19.35 正常，未报告待生效配置。
+- 本机只读验证通过 `status`、`dashboard`、`proxy groups`、`proxy mode`、`traffic`、`requests`、`traffic history day`、`rules list`、`logs`、`tun status`。总览无连接读取错误。doctor 返回 6 项 OK 和 0 项 WARN。未访问外部探测地址。
+- 隔离伪终端在 60×18、80×24、120×36 三种尺寸下执行数字键 1–9、帮助和退出。离线模式均正常退出、退出备用屏幕并恢复原始终端属性。
+
+| 架构 | 发布归档 SHA-256 |
+| --- | --- |
+| amd64 | `e0280ac48bd971d32f11511da9ba96d34172ccf36aa278656019c482392cde33` |
+| arm64 | `b834c06328da87f33a599a8fb05858c05bed40cba9cc4ae796ecd3b9de2f5929` |
+
 尚未进行真实 TUN 路由接管、远程 SSH 断线恢复、arm64 原生运行或独立安全审计。不可将配置校验作为上述检查的结论。
 
 ---
