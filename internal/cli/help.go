@@ -58,6 +58,7 @@ var commandHelps = map[string]helpDoc{
 	"requests watch":  {TitleZh: "连续查看连接", TitleEn: "Poll connections in text mode", Usage: []string{"termclash connections watch"}},
 	"traffic history": {TitleZh: "查看 UTC 流量统计", TitleEn: "View sampled traffic totals in UTC", Usage: []string{"termclash traffic history [day|week|month]"}},
 	"tun":             {TitleZh: "管理临时 TUN", TitleEn: "Manage temporary TUN", DescZh: "默认不接管路由。--route 需指定远程管理 IP，验证后 60 秒内 confirm。", DescEn: "No routes by default. --route requires a remote management IP. Confirm within 60 seconds.", Usage: []string{"termclash tun [status|check|on|off|confirm] [--route <management-ip>]"}},
+	"backup":          {TitleZh: "离线数据备份与迁移", TitleEn: "Offline backup and migration", DescZh: "先停止守护进程。备份含订阅密钥，未加密。仅恢复到新目录。", DescEn: "Stop daemon before creation. Archive contains unencrypted credentials. Restore only into a new directory.", Usage: []string{"termclash backup create|verify <file>", "termclash backup restore <file> <new-directory>"}},
 	"status": {
 		TitleZh: "status — 查看运行状态",
 		TitleEn: "status — show runtime status",
@@ -681,6 +682,8 @@ const globalHelpZh = `TermClash — Linux 终端代理客户端
   proxy test-all [--url URL]     并发全量测试所有策略组中的唯一真实节点
   proxy mode [rule|global|direct] 查看或切换出站模式
   tun [status|check|on|off|confirm] [--route <management-ip>]
+  backup create|verify <file>
+  backup restore <file> <new-directory>
   doctor
   logs [--follow]
   rules list
@@ -764,6 +767,8 @@ Proxies and traffic:
   proxy test-all [--url URL]
   proxy mode [rule|global|direct]
   tun [status|check|on|off|confirm] [--route <management-ip>]
+  backup create|verify <file>
+  backup restore <file> <new-directory>
   doctor
   logs [--follow]
   rules list

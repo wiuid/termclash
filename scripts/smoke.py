@@ -20,6 +20,8 @@ def listener():
 
 def run(root, binaries):
     os.environ.pop("SSH_CONNECTION", None)
+    os.environ["TERMCLASH_ROOT"] = str(root)
+    os.environ["TERMCLASH_CONFIG_DIR"] = str(root / "client")
     endpoint = root / "run/termclashd.sock"
 
     def cli(*args):
@@ -55,6 +57,14 @@ def run(root, binaries):
             path.write_text(json.dumps(config))
             cli("profile", "import", "--name", core, "--core", core, "--file", path)
             cli("core", "start", core)
+            override = root / "override.json"
+            override.write_text('{"mode":"direct"}' if core == "mihomo" else '{"log":{"level":"warn"}}')
+            cli("profile", "override", core, override)
+            assert cli("status")["active"]["pending"]
+            cli("core", "reload")
+            assert not cli("status")["active"].get("pending")
+            cli("profile", "override", core, "--clear")
+            cli("core", "reload")
             cli("tun", "check")
             cli("tun", "check", "--route", "192.0.2.1")
             cli("dashboard")
@@ -84,6 +94,14 @@ def run(root, binaries):
     finally:
         daemon.terminate()
         daemon.wait(timeout=20)
+    backup = root / "private.zip"
+    restored = root / "restored"
+    cli("backup", "create", backup)
+    cli("backup", "verify", backup)
+    cli("backup", "restore", backup, restored)
+    assert len(list(restored.glob("profiles/*/meta.json"))) == 2
+    assert not (restored / "run").exists()
+    print("Offline data migration OK")
 
 
 if __name__ == "__main__":

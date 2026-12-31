@@ -131,3 +131,6 @@ func localeHint() string {
 	}
 	return ""
 }
+
+// PreferencePath returns the user settings file included in offline backups.
+func PreferencePath() string { return defaultPreferenceStore().pathOrEmpty() }

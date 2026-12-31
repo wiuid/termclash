@@ -74,6 +74,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		cmdErr = app.cmdStatus(cmdArgs)
 	case "doctor", "dns", "logs", "rules":
 		cmdErr = app.inspect(cmd, cmdArgs)
+	case "backup":
+		cmdErr = app.cmdBackup(cmdArgs)
 	case "tun":
 		cmdErr = app.cmdTUN(cmdArgs)
 	case "dashboard":
