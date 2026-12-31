@@ -34,6 +34,9 @@ func (a *app) handleKey(k keyEvent) {
 		return
 	}
 	if a.busy {
+		if k.kind == keyEsc && a.cancelTest != nil {
+			a.cancelTest()
+		}
 		return
 	}
 	if k.kind == keyRune {
@@ -71,6 +74,8 @@ func (a *app) handleKey(k keyEvent) {
 		a.handleRequestsKey(k)
 	case tabTraffic:
 		a.handleTrafficKey(k)
+	case tabInspect, tabLogs:
+		a.reportKey(k)
 	case tabTools:
 		a.handleToolsKey(k)
 	}
@@ -331,8 +336,22 @@ func (a *app) handleProxiesKey(k keyEvent) {
 		a.nodeIdx = clampInt(a.nodeIdx-8, 0, maxInt(0, len(groups[a.groupIdx].Nodes)-1))
 	case keyPgDn:
 		a.nodeIdx = clampInt(a.nodeIdx+8, 0, maxInt(0, len(groups[a.groupIdx].Nodes)-1))
+	case keyEsc:
+		a.onlyStars = false
+		a.query = ""
+		a.filterNodes()
 	case keyRune:
 		switch k.r {
+		case '/':
+			a.modal = &modal{kind: "search", title: a.tr("过滤节点", "Filter nodes"), fields: []formField{{key: "query", label: a.tr("关键词", "Search"), value: a.query}}}
+		case 'f':
+			a.toggleStar()
+		case 'F':
+			a.onlyStars = !a.onlyStars
+			a.filterNodes()
+		case 'o':
+			a.proxySortLatency = !a.proxySortLatency
+			a.filterNodes()
 		case 'h', 'H':
 			a.groupIdx = maxInt(0, a.groupIdx-1)
 			a.nodeIdx = initialProxyNodeIndex(groups[a.groupIdx])
@@ -453,6 +472,14 @@ func (a *app) handleRequestsKey(k keyEvent) {
 	if a.connections != nil {
 		n = len(a.connections.Connections)
 	}
+	if k.kind == keyEnter {
+		a.connectionDetails()
+		return
+	}
+	if k.kind == keyRune && k.r == 'd' {
+		a.queryDNS()
+		return
+	}
 	if k.kind == keyDelete {
 		a.closeSelectedConnection()
 		return
@@ -493,6 +520,10 @@ func (a *app) closeSelectedConnection() {
 }
 
 func (a *app) handleTrafficKey(k keyEvent) {
+	if k.kind == keyRune && strings.ContainsRune("hwm", k.r) {
+		a.reportKey(k)
+		return
+	}
 	if k.kind == keyRune && (k.r == 'r' || k.r == 'R') {
 		a.beginRefresh()
 	}
@@ -664,7 +695,7 @@ func (a *app) openConfirmWithTarget(action, targetID, customMessage string) {
 
 func (a *app) handleModalKey(k keyEvent) {
 	switch a.modal.kind {
-	case "add_url", "import", "install":
+	case "add_url", "import", "install", "dns", "search":
 		a.handleFormKey(k)
 	case "picker":
 		a.handlePickerKey(k)
@@ -747,6 +778,16 @@ func (a *app) submitForm() {
 		m.err = a.tr(zh, en)
 	}
 	switch m.kind {
+	case "dns":
+		if values["domain"] == "" {
+			fail("请输入域名", "Domain required")
+			return
+		}
+		a.lookup(values["domain"])
+	case "search":
+		a.query = values["query"]
+		a.modal = nil
+		a.filterNodes()
 	case "add_url":
 		if values["name"] == "" || values["url"] == "" {
 			fail("请填写名称和订阅 URL。", "Name and subscription URL are required.")

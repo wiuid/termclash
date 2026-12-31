@@ -142,7 +142,7 @@ func (a *app) requestsBody(w, h int) []line {
 	// A small "connection / DNS" sub-tab bar echoes FlClash's Requests sheet.
 	lines = append(lines, line{
 		{text: " " + a.tr("连接", "Connections") + " ", style: selected},
-		{text: "    " + a.tr("DNS（当前未接入）", "DNS (not available yet)"), style: muted},
+		{text: "    " + a.tr("d DNS 查询", "d DNS query"), style: muted},
 	})
 	lines = append(lines, line{})
 	if len(snap.Connections) == 0 {

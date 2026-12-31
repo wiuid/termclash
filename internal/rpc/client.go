@@ -61,6 +61,8 @@ func (c *Client) Call(ctx context.Context, method string, params, result any) er
 			"Start it with 'systemctl start termclashd' (or run termclashd --dev-allow-non-root for development).")
 	}
 	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
 	if dl, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(dl)
 	}

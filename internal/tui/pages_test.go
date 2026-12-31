@@ -18,8 +18,8 @@ func TestRequestsPageShowsRealConnectionsAndClosesViaKeyboard(t *testing.T) {
 			t.Errorf("requests page missing %q:\n%s", want, plain)
 		}
 	}
-	if strings.Contains(plain, "DNS（当前未接入）") == false {
-		t.Errorf("requests page should honestly label DNS as unavailable:\n%s", plain)
+	if strings.Contains(plain, "d DNS 查询") == false {
+		t.Errorf("requests page should advertise DNS queries:\n%s", plain)
 	}
 	// Click a different connection row, then use arrow keys.
 	a.render()

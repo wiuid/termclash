@@ -98,7 +98,7 @@ func (a *app) renderRail(railW, h int) []line {
 	}
 	set(1, line{{text: "* ", style: accent}, {text: "TermClash", style: bold}}, style{})
 	set(2, line{{text: "SERVER - LINUX", style: dimStyle}}, style{})
-	icons := []string{"@", "#", "~", "+", "=", "%", "="}
+	icons := []string{"@", "#", "~", "+", "=", "%", "=", "?", ">"}
 	labels := []string{
 		a.tr("总览", "Overview"),
 		a.tr("配置", "Profiles"),
@@ -106,7 +106,7 @@ func (a *app) renderRail(railW, h int) []line {
 		a.tr("内核", "Cores"),
 		a.tr("请求", "Requests"),
 		a.tr("流量", "Traffic"),
-		a.tr("工具", "Tools"),
+		a.tr("工具", "Tools"), a.tr("诊断", "Inspect"), a.tr("日志", "Logs"),
 	}
 	for i := 0; i < len(labels); i++ {
 		content := line{{text: icons[i] + " ", style: accentOnly}, {text: labels[i]}}
@@ -121,20 +121,20 @@ func (a *app) renderRail(railW, h int) []line {
 	}
 	switch {
 	case a.loadErr != "":
-		set(11, line{{text: "+ daemon " + a.tr("离线", "offline"), style: bad}}, style{})
+		set(13, line{{text: "+ daemon " + a.tr("离线", "offline"), style: bad}}, style{})
 	case a.status != nil:
-		set(11, line{{text: "+ daemon " + a.tr("在线", "online"), style: good}}, style{})
+		set(13, line{{text: "+ daemon " + a.tr("在线", "online"), style: good}}, style{})
 	default:
-		set(11, line{{text: ". daemon ...", style: muted}}, style{})
+		set(13, line{{text: ". daemon ...", style: muted}}, style{})
 	}
 	if a.status != nil && a.status.Active != nil {
-		set(12, line{{text: "+ ", style: good}, {text: string(a.status.Active.Core), style: bold}}, style{})
+		set(14, line{{text: "+ ", style: good}, {text: string(a.status.Active.Core), style: bold}}, style{})
 	} else {
-		set(12, line{{text: "o " + a.tr("未运行", "stopped"), style: muted}}, style{})
+		set(14, line{{text: "o " + a.tr("未运行", "stopped"), style: muted}}, style{})
 	}
 
 	sepRow := h - 5
-	if sepRow > 12 {
+	if sepRow > 14 {
 		set(sepRow, line{{text: strings.Repeat("-", innerW), style: style{fg: "38;5;238"}}}, style{})
 	}
 	langText := "l  " + a.tr("中文 / EN", "EN / 中文")
@@ -184,6 +184,8 @@ func (a *app) renderContent(w, h int) []line {
 			body = a.requestsBody(w, bodyH)
 		case tabTraffic:
 			body = a.trafficBody(w, bodyH)
+		case tabInspect, tabLogs:
+			body = a.reportBody(w, bodyH)
 		case tabTools:
 			body = a.toolsBody(w, bodyH)
 		}
@@ -227,6 +229,10 @@ func (a *app) headerLine(w int) line {
 		title, subtitle = a.tr("请求", "Requests"), a.tr("活动连接与目标流量", "Active connections and traffic")
 	case tabTraffic:
 		title, subtitle = a.tr("流量统计", "Traffic"), a.tr("当前核心累计与活动连接", "Current session totals and active connections")
+	case tabInspect, tabLogs:
+		q := a.reportRequest()
+		title = a.tr("运行诊断", "Inspect")
+		subtitle = q.Kind + " " + q.Arg
 	case tabTools:
 		title, subtitle = a.tr("备份与恢复", "Backup & restore"), a.tr("本地 Profile 历史版本", "Local profile versions")
 	}
@@ -251,6 +257,9 @@ func (a *app) headerLine(w int) line {
 
 func (a *app) statusLine(w int) line {
 	if a.busy {
+		if a.testsTotal > 0 {
+			return styled(fmt.Sprintf(a.tr("测试延迟 %d/%d  Esc 取消", "Latency %d/%d  Esc cancel"), a.testsDone.Load(), a.testsTotal), accent)
+		}
 		frame := spinnerFrames[a.spinner%len(spinnerFrames)]
 		return line{{text: frame + " ", style: accent}, {text: a.busyTxt, style: accentOnly}}
 	}
@@ -275,14 +284,16 @@ func (a *app) hintsLine(w int) line {
 		if a.proxy == nil || len(a.proxy.Groups) == 0 {
 			s = a.tr("s 选择配置并启动  4 内核管理  ? 帮助", "s choose a profile  4 cores  ? help")
 		} else {
-			s = a.tr("<> 组  ^v 节点  Enter 切换  t 单测  T 全测  i 详情  ? 帮助", "<> group  ^v node  Enter apply  t test  T test all  i info  ? help")
+			s = a.tr("Enter 切换  / 搜索  f 收藏  F 筛选  o 排序  Esc 清除  t/T 测速  i 详情", "Enter apply  / find  f star  F filter  o sort  Esc reset  t/T test  i info")
 		}
 	case tabCores:
 		s = a.tr("^v 核心  s 选配置  i 安装  x 停止  r 重启  ? 帮助", "^v core  s profile  i install  x stop  r restart  ? help")
 	case tabRequests:
-		s = a.tr("^v 选择  PgUp/PgDn 翻页  x 关闭连接  r 刷新  ? 帮助", "^v select  PgUp/PgDn page  x close connection  r refresh  ? help")
+		s = a.tr("^v 选择  PgUp/PgDn 翻页  Enter 详情  d DNS  x 关闭连接  r 刷新  ? 帮助", "^v select  PgUp/PgDn page  Enter info  d DNS  x close connection  r refresh  ? help")
 	case tabTraffic:
-		s = a.tr("r 刷新  ? 帮助  -  历史统计尚未持久化", "r refresh  ? help  -  history persistence is not implemented yet")
+		s = a.tr("h 日  w 周  m 月  r 刷新", "h day  w week  m month  r refresh")
+	case tabInspect, tabLogs:
+		s = a.tr("c 诊断  g 规则  d DNS  h/w/m 日周月  ↑↓ 滚动  r 刷新", "c check  g rules  d DNS  h/w/m history  ↑↓ scroll  r refresh")
 	case tabTools:
 		s = a.tr("<> 配置  ^v 备份  Enter 恢复  r 刷新  ? 帮助", "<> profile  ^v backup  Enter restore  r refresh  ? help")
 	}
@@ -648,6 +659,12 @@ func (a *app) proxiesBody(w, h int) []line {
 
 	// Group switcher chip bar: similar to FlClash's horizontal group tabs.
 	rightText := fmt.Sprintf("%d / %d", a.groupIdx+1, len(groups))
+	if a.onlyStars {
+		rightText = "* " + rightText
+	}
+	if a.query != "" {
+		rightText = "/" + textutil.Truncate(a.query, 12) + " " + rightText
+	}
 	barLeft := line{{text: "< ", style: muted}, {text: " " + g.Name + " ", style: selected}, {text: " >  ", style: muted}, {text: g.Type, style: muted}}
 	barLeft = clipLine(barLeft, w-textutil.Width(rightText)-2)
 	gap := w - spansWidth(barLeft) - textutil.Width(rightText)
@@ -800,6 +817,9 @@ func (a *app) proxyNodeLine(n model.ProxyNode, isSelected, isCurrent bool, w, na
 		latStyle = muted
 	}
 	prefix := cursor + " " + current + " " + dot + " "
+	if a.stars[n.Name] {
+		n.Name = "* " + n.Name
+	}
 	name := textutil.Truncate(n.Name, nameW)
 	typ := textutil.Truncate(n.Type, typeW)
 	lat := textutil.PadLeft(latency, latencyW)
@@ -993,7 +1013,7 @@ func (a *app) renderModal(w, h int) []line {
 	var box []line
 	m := a.modal
 	switch m.kind {
-	case "add_url", "import", "install":
+	case "add_url", "import", "install", "dns", "search":
 		box = a.formModal(mw, m)
 	case "picker":
 		box = a.pickerModal(mw, h, m)
@@ -1322,11 +1342,11 @@ func (a *app) helpModal(mw, h int) []line {
 	var content []line
 	items := []struct{ zh, en string }{
 		{"全局  l 语言（会记住）- ? 帮助 - q 退出 - Ctrl+C 退出 - 鼠标可点侧栏/卡片/按钮", "Global  l language (saved) - ? help - q quit - Ctrl+C quit - mouse clicks sidebar/cards/buttons"},
-		{"导航  1-7 / Tab 切页 - ^v 选择 - <> 选项/按钮 - Enter 确认 - Esc/q 关闭", "Nav  1-7 / Tab pages - ^v select - <> options/buttons - Enter confirm - Esc/q close"},
+		{"导航  1-9 / Tab 切页 - ^v 选择 - <> 选项/按钮 - Enter 确认 - Esc/q 关闭", "Nav  1-9 / Tab pages - ^v select - <> options/buttons - Enter confirm - Esc/q close"},
 		{"总览  <>/^v 选控件 - Enter/空格 激活 - 电源键直接启停不确认 - s 选配置 - x 停止 - r 重启", "Overview  <>/^v controls - Enter/Space activate - power toggles directly without confirm - s profile - x stop - r restart"},
 		{"配置  a 订阅 - i 导入 - u 更新 - v 校验 - t 自动更新 - b 备份 - d 删除；工具页 7：<> 配置 - ^v 备份 - Enter 恢复", "Profiles  a add URL - i import - u update - v validate - t auto - b backups - d delete; Tools 7: <> profile - ^v backup - Enter restore"},
 		{"代理  <> 策略组 - ^v 节点 - Enter 切换（仅可手动选择组）- t 单节点测延迟 - T 全量测所有策略组并按延迟升序排列", "Proxies  <> group - ^v node - Enter select (manual groups only) - t single latency - T test all groups and sort by latency"},
-		{"请求/流量  ^v / PgUp / PgDn 选择 - x 关闭连接 - r 刷新；DNS、日志与历史图表属于后续", "Requests/Traffic  ^v / PgUp / PgDn select - x close connection - r refresh; DNS, logs and history charts are future work"},
+		{"请求 Enter 详情 · d DNS · 8 诊断/规则 · 9 日志 · h/w/m 历史", "Enter details · d DNS · 8 diagnostics/rules · 9 logs · h/w/m history"},
 		{"内核  ^v 核心 - s/Enter 选配置 - i 安装 - x 停止 - r 重启", "Cores  ^v core - s/Enter profile - i install - x stop - r restart"},
 		{"编辑  TUI 不内嵌编辑器：退出后运行 termclash profile edit <id>。", "Editing  The TUI embeds no editor: quit and run termclash profile edit <id>."},
 		{"边界  仅显示真实能力与核心 API 真实数据；没有历史/DNS/日志/规则数据时不伪造。", "Scope  Real capabilities and real core-API data only; missing history, DNS, logs or rules are never faked."},

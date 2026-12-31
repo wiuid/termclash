@@ -15,8 +15,9 @@ import (
 // different operators connecting to the same daemon may prefer different
 // languages.
 type preferences struct {
-	Schema int    `json:"schema,omitempty"`
-	Lang   string `json:"lang,omitempty"`
+	Favorites map[string]bool `json:"favorites,omitempty"`
+	Schema    int             `json:"schema,omitempty"`
+	Lang      string          `json:"lang,omitempty"`
 }
 
 type preferenceStore struct {
@@ -76,6 +77,15 @@ func (s *preferenceStore) saveLanguage(lang string) error {
 	if lang == "" {
 		return errors.New("unsupported language")
 	}
+	p := s.load()
+	p.Schema = 1
+	p.Lang = lang
+	return s.save(p)
+}
+func (s *preferenceStore) save(p preferences) error {
+	if s == nil || s.path == "" {
+		return errors.New("cannot locate preferences")
+	}
 	dir := filepath.Dir(s.path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -84,7 +94,7 @@ func (s *preferenceStore) saveLanguage(lang string) error {
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(preferences{Schema: 1, Lang: lang}, "", "  ")
+	data, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
 		return err
 	}

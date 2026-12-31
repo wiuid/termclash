@@ -207,7 +207,11 @@ func (a *app) testAllNodes() {
 	}
 	gi := clampInt(a.groupIdx, 0, len(a.proxy.Groups)-1)
 	g := a.proxy.Groups[gi]
-	names := proxyTestTargets(a.proxy.Groups)
+	groups := a.proxy.Groups
+	if a.allNodes != nil {
+		groups = a.allNodes.Groups
+	}
+	names := proxyTestTargets(groups)
 	if len(names) == 0 {
 		a.setNotice(a.tr("当前没有可测试的节点。", "There are no nodes to test."), false)
 		return
@@ -219,7 +223,20 @@ func (a *app) testAllNodes() {
 	if a.lang == "zh" {
 		label = fmt.Sprintf("正在全量测试所有策略组的 %d 个节点...", len(names))
 	}
+	if a.client == nil {
+		a.setNotice(a.tr("守护进程不可用", "Daemon unavailable"), true)
+		return
+	}
+	batch, stop := context.WithCancel(context.Background())
+	a.cancelTest = stop
+	a.testsTotal = len(names)
+	a.testsDone.Store(0)
 	a.startAction(label, "", fullLatencyTimeout(len(names)), func(ctx context.Context) error {
+		defer stop()
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		detach := context.AfterFunc(batch, cancel)
+		defer detach()
 		const workers = 8
 		sem := make(chan struct{}, workers)
 		var wg sync.WaitGroup
@@ -229,6 +246,7 @@ func (a *app) testAllNodes() {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
+				defer a.testsDone.Add(1)
 				select {
 				case sem <- struct{}{}:
 					defer func() { <-sem }()
@@ -250,7 +268,10 @@ func (a *app) testAllNodes() {
 			}()
 		}
 		wg.Wait()
-		return nil
+		if batch.Err() != nil {
+			return context.Canceled
+		}
+		return ctx.Err()
 	}, func(app *app) {
 		app.applyLatencyResults(results, failed)
 		msg := fmt.Sprintf(app.tr("全量测延迟完成：%d 成功，%d 失败；已按延迟升序排列。", "Full latency test: %d succeeded, %d failed; sorted by latency."), len(results), len(failed))
