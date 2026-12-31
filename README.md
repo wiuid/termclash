@@ -7,60 +7,56 @@
 
 TermClash 把 Mihomo / sing-box 的安装、订阅配置、节点策略组和后台进程管理收进一个不依赖桌面环境的终端客户端：`termclashd` 是 root 权限的守护进程，`termclash` 是只通过 Unix Socket 与它通信的 CLI + TUI 客户端。
 
-> **状态：`0.1.0-dev`，P0 MVP。** 自包含发布包已内置 **Mihomo v1.19.35 + sing-box v1.14.10**（Linux amd64 / arm64，官方 SHA-256 校验）以及 TermClash 自身二进制、安装器、systemd unit 和许可证；**服务器上无需再单独下载核心**。P1 / P2 功能（流量、连接、日志、DNS、规则、TUN、内核自动升级等）没有在 0.1 中实现，也不会用占位假数据冒充。验证范围见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+> **0.1.0-dev.6 开发版**，随包提供 Mihomo v1.19.35 和 sing-box v1.14.10。支持 Linux amd64、arm64，同一时间运行一个内核。
 
-## 界面预览（FlClash 启发的 TUI）
+## 界面预览
 
-TUI 的信息架构与卡片语言参考了 [FlClash](https://github.com/concord-net/FlClash)：左侧导航栏、总览页 Bento 卡片、状态胶囊、配置卡片、策略组切换条和带延迟标签的节点列表。实现与素材完全独立，没有复用 FlClash 的 GPL 代码或资源；详见 [docs/TUI.md](docs/TUI.md)。
+以下总览来自 90×28 终端渲染测试，使用的是示例配置和流量。
 
 ```text
-                             总览   掌控代理运行状态                         ● daemon 在线
-     ◆ TermClash      │ ╭─ 控制中心 ────────────────────────────────────────────────────────╮
-     SERVER · LINUX   │ │ ● 运行中   mihomo v1.19.35                                        │
-                      │ │ 配置  home  ·  p_abc123                                            │
-     工作台           │ │ PID 4242  ·  API 127.0.0.1:19090  ·  已运行 3m00s                 │
-     ◉ 总览           │ │ s 切换配置  ·  x 停止  ·  r 重启                                  │
-     ▤ 配置           │ ╰───────────────────────────────────────────────────────────────────╯
-     ⇄ 代理           │
-     ⚙ 内核           │ ╭─ 配置 ────────────────────────╮  ╭─ 内核 ────────────────────────────╮
-                      │ │ 3 个配置 · URL 2 · 文件 1     │  │ ● mihomo  v1.19.35                │
-     运行状态         │ │ 最近  home  ·  12-20 13:40    │  │ ● sing-box  v1.14.10              │
-     ● daemon 在线    │ ╰───────────────────────────────╯  ╰───────────────────────────────────╯
-     ● mihomo         │
-                      │ ╭─ 订阅与更新 ──────────────────╮  ╭─ 运行记录 ────────────────────────╮
-                      │ │ 自动更新 2 个  ·  1 个失败    │  │ 退出  mihomo  ·  12-20 12:00      │
-                      │ │ 下次  home  ·  12-21 13:40    │  │ 模拟崩溃（示例）                  │
-                      │ ╰───────────────────────────────╯  ╰───────────────────────────────────╯
-                      │
-                      │ ╭─ 下一步 ──────────────────────────────────────────────────────────╮
-                      │ │ → 在“代理”页切换策略组；在“配置”页更新订阅。                       │
-                      │ ╰───────────────────────────────────────────────────────────────────╯
-                      │
-     ─────────────────│
-     l  中文 / EN     │        ↑↓ 选择  a 添加  i 导入  u 更新  b 备份  d 删除  ? 帮助
-     0.1.0-dev        │
-     ? 帮助  q 退出   │
-```
+                    总览   掌控代理运行状态                                  + daemon 在线
+ * TermClash      | +- 控制中心 ---------------------------------------------------------+
+ SERVER - LINUX   | | + 运行中  mihomo v1.19.35  -  已运行 3m00s              [ P 停止 ] |
+                    | 配置  home  -  mihomo  -  已用 6.7% - 10.1G/150.0G - 剩 363天      |
+ @ 总览           | | 出口  JP 东京 01  -  3 个活动连接                                  |
+ # 配置           | | 终端代理  eval "$(sudo termclash env)"  -  n TUN · a 应用         |
+ ~ 代理           | +--------------------------------------------------------------------+
+ + 内核           |
+ = 请求           | +- ^ 上传 -----------------------+  +- v 下载 -----------------------+
+ % 流量           | | 0 B/s                  .:-=+*# |  | 0 B/s                  .:-=+*# |
+ = 工具           | | 峰 9.0K/s - 累 15.6M           |  | 峰 5.0K/s - 累 156.4M          |
+ ? 诊断           | +--------------------------------+  +--------------------------------+
+ > 日志           |
+ + daemon 在线    | +- 出站与终端接入 ---------------------------------------------------+
+ + mihomo         | | 出站  规则 全局 直连  -  系统代理  关                              |
+                    +--------------------------------------------------------------------+
 
-完整设计说明、七页布局与按键见 [docs/TUI.md](docs/TUI.md)。
+                    +- 最近连接 ---------------------+  +- 策略组 -----------------------+
+                    | + graph.micr...  v2.0M ^512.0K |  | Proxies  -  HK 01              |
+                    | + api.exampl...  v8.0K ^1000 B |  | Auto  -  HK 01                 |
+                    | + dns.exampl...  v400 B ^200 B |  | GLOBAL  -  Proxies             |
+                    | 按 5 查看全部 3 条连接         |  | 按 3 查看策略组 - 共 3 组      |
+                    |                                |  |                                |
+ -----------------| |                                |  |                                |
+ l  中文 / EN     | |                                |  |                                |
+ 0.1.0-dev        | +--------------------------------+  +--------------------------------+
+ ? 帮助  q 退出   |
+                    n TUN  a 应用  Enter/空格 激活  s 选配置  x 停止  r 重启  ? 帮助
+```
 
 ## 0.1 功能范围
 
-| 模块 | 已实现（P0） | 说明 |
-| --- | --- | --- |
-| Core Manager | Mihomo / sing-box 的官方版本安装、校验、启动、停止、重启、双核心切换 | 同一时刻只运行一个核心；切换先校验目标，失败自动回滚到原配置、端口和密钥 |
-| Core 安装 | 指定版本或 `latest`，从官方 GitHub Release 下载 | 必须有 SHA-256 摘要；校验压缩包摘要、解压后二进制摘要与 `version` 输出 |
-| 自包含发布包 | `make bundle` 在构建时下载并校验两个官方内核，打进 tar.gz；服务器运行 `install.sh` 自动安装到 `/var/lib/termclash/cores` | **首次使用不需要 `termclash core install`，也不需要服务器为下载核心而访问 GitHub**；`core install` 仅作为可选的在线安装/升级方式保留 |
-| Profile | URL 订阅、本地 YAML/JSON 导入、校验、原子更新、定时更新、编辑、删除 | 新内容先用目标核心校验，通过后才替换；每次更新/编辑/恢复前自动保留旧版本（最多 20 份） |
-| Proxy | 策略组、节点列表、可手动切换的策略组切换、单节点延迟测试、**全量测延迟**；按订阅顺序显示策略组（Mihomo 读 `proxy-groups`，sing-box 读 `outbounds`，GLOBAL 最后）、节点按延迟升序排列并保持选中节点；区分未测/可用/失败和嵌套策略组，净化节点名中的终端控制序列 | 直接读取当前核心的本地 API；只有核心真实声明为 Selector 的组可切换，不伪造能力；全量测试只测试真实核心返回的节点，失败/未测节点排在最后；TUI 按 `i` 查看选中节点完整名称、状态与延迟 |
-| 请求与流量 | 从当前核心真实 `/connections` API 读取活动连接、累计上下行；请求页可关闭单个连接；流量页按活动连接聚合目标/出口 | 0.1 只展示真实快照与本次核心运行累计；日/周/月历史、DNS 查询、日志、规则尚未实现，不伪造数字 |
-| 终端代理接入 | `termclash env` 生成 shell `export`（`eval "$(sudo termclash env)"`）；总览“系统代理”开关写 `/etc/profile.d/termclash-proxy.sh` + `/etc/bashrc` 受管 hook：当前已加载 hook 的 bash 在退出 TUI 后的下一个提示符自动加载，新开 bash 终端自动加载 | 子进程无法直接改写父 shell 环境；hook 安装前已打开的终端需一次性 `source /etc/bashrc` 或重开；非 bash/未加载 hook 的程序用 `eval`；不是图形系统代理/TUN |
-| CLI | 状态、启停、切换、安装、配置、节点管理，全部支持 `--json` 与稳定的退出码 | 不初始化 TUI，可直接用于脚本 |
-| TUI | 总览、配置、代理、内核、请求、流量、工具（备份与恢复）七页；简体中文 + English；表单与确认对话框 | 总览为 FlClash 风格控制台：电源按钮/空格**直接启停不确认**、真实实时速度/峰值/累计/sparkline、出站模式（Mihomo）、系统代理环境开关、套餐配额、出口、最近连接与策略组摘要；键盘（方向键/Enter/空格/Esc/q/Tab）+ 鼠标；请求/流量/备份页近似 FlClash |
-| System | 可选的 systemd 服务单元与本地安装脚本 | 当前默认面向 root 安装 |
-| 安全 | 仅 Unix Socket 的 RPC、方法白名单、随机 API 密钥、日志脱敏、0600 状态 | 详见 [docs/SECURITY.md](docs/SECURITY.md) |
+在终端执行 `sudo termclash` 打开九页 TUI，执行 `termclash help` 查看完整命令。CLI 与 TUI 共用后台服务，断开 SSH 或退出界面不影响已启动的代理。
 
-**0.1 未包含：** 日/周/月历史流量图表、实时日志、DNS 状态/查询、规则查看、TUN/虚拟网卡管理、系统级透明代理/路由、内核自动升级、多个订阅合并、WebDAV/远程备份、全局配置导出/恢复。连接列表、实时采样与累计流量已接入真实核心 API，但历史流量仍只是当前核心运行期间的内存采样；不会用占位数字冒充历史数据。Profile 级本地备份/恢复已在 0.1 提供（它不等同于 P2 的整机导出）。
+| 任务 | 操作 |
+| --- | --- |
+| 导入、更新或恢复订阅 | `profile` 支持链接和本地文件，配置替换前验证，最多保留 20 份历史版本 |
+| 选择策略和节点 | `proxy groups`、`proxy select`、`proxy test-all`。出站模式切换仅支持 Mihomo |
+| 查看连接和流量 | `connections watch`、`traffic history week`、`dashboard` |
+| 排查网络问题 | `doctor`、`logs --follow`、Mihomo 的 `rules list` 与 `dns query` |
+| 切换核心 | `core switch` 在停机前验证目标，启动失败时尝试恢复旧运行副本 |
+| 更新内核 | `core install <core> --version latest` 验证官方摘要。在下次启动或重载时选用最新已安装版本 |
+| 备份或迁移 | TUI 工具页管理单个配置。离线数据迁移见下文 |
 
 ## 快速开始：Rocky Linux 9（x86_64）
 
@@ -70,9 +66,9 @@ TUI 的信息架构与卡片语言参考了 [FlClash](https://github.com/concord
 # 在联网的构建机上生成 Linux amd64 / arm64 的自包含发布包（自动下载并校验内核）
 make bundle
 
-# 把 dist/termclash-0.1.0-dev-linux-amd64.tar.gz 复制到 Rocky Linux 9 服务器后：
-tar -xzf termclash-0.1.0-dev-linux-amd64.tar.gz
-cd termclash-0.1.0-dev-linux-amd64
+# 把 dist/termclash-0.1.0-dev.6-linux-amd64.tar.gz 复制到 Rocky Linux 9 服务器后：
+tar -xzf termclash-0.1.0-dev.6-linux-amd64.tar.gz
+cd termclash-0.1.0-dev.6-linux-amd64
 bash install.sh --dry-run      # 可选：只显示识别到的二进制与目标路径，不改动系统
 sudo bash install.sh
 
@@ -112,7 +108,7 @@ sudo termclash core list
 - **关闭/停止时**：核心停止、异常退出、切换停止或关闭该开关时 daemon 会删除受管 env 文件；加载了 hook 的当前 bash 终端会在下一个提示符自动 unset 代理变量。开关保持开启而核心停止期间显示“开(待生效)”，下次启动核心会自动重建文件。hook 本身保持安装（关闭时惰性），`install.sh --uninstall` 会同时删除受管 env 文件与 `/etc/bashrc`、`/etc/bash.bashrc` 中的受管 hook 块。
 - **其他程序/全部进程**：系统代理开关不是 GNOME/KDE 图形代理，也不接管 systemd 服务或路由；少数不遵守 `HTTP_PROXY` 等环境变量的程序仍需单独配置。
 - 少数程序不遵守代理环境变量，或需要单独配置；`sudo` 通常会清空环境变量（`sudo -E` 或 `sudo` 配置可保留，取决于 `env_reset`）。
-- 若希望所有新终端、所有进程无需设置环境变量就透明走代理，需要 Profile 自己启用 TUN（内核能力）并在系统层面配置路由；**0.1 的 TUI 仍没有“虚拟网卡/TUN”开关**，也没有实现系统路由/防火墙管理（PRD P2）。总览页的“系统代理”开关只管理 bash shell 环境（登录 shell 文件 + 交互 bash hook）；zsh/fish 等非 bash 登录 shell 仍由 `/etc/profile.d` 覆盖（若其登录脚本会 source `/etc/profile`），未加载 hook 的非 bash 终端用 `eval`。
+- 自定义开发根目录的代理环境文件位于该目录下的 `profile.d/`，不会改动宿主机的登录环境。
 
 没有 systemd 的本地开发/容器环境可以这样启动：
 
@@ -152,11 +148,14 @@ make build
 ```text
 status
 dashboard
-core list | install <core> [--version latest|vX.Y.Z] | start [<profile>] | stop | restart | switch <core> [--profile <profile>]
-profile list | add-url ... | import ... | update <ref> | validate <ref> | edit <ref> | backups <ref> | restore <ref> <backup-id> | auto-update <ref> on|off [--interval N] | delete <ref>
+core list | install <core> [--version latest|vX.Y.Z] | start [<profile>] | stop | restart | reload | switch <core> [--profile <profile>]
+profile list | add-url ... | import ... | update <ref> [--apply] | override <ref> <file|--clear> | validate <ref> | edit <ref> | backups <ref> | restore <ref> <backup-id> | auto-update <ref> on|off [--interval N] | delete <ref>
 proxy groups | nodes [--group NAME] [--all] [--full] | select <group> <node> | test <group> <node> [--url URL] | test-all [--url URL] | mode [rule|global|direct]
-requests [list] | close <connection-id>
-traffic
+doctor [--probe URL]
+logs [--follow] | rules list | dns query <domain>
+tun [status|check|on|off|confirm] [--route <management-ip>]
+requests [list] | watch | close <connection-id>
+traffic [history [day|week|month]]
 system-proxy [status|on|off]
 env                 # print POSIX exports for this shell; use eval "$(sudo termclash env)"
 tui [--lang zh|en]
@@ -165,7 +164,6 @@ version | help [command] [subcommand]
 
 `<ref>` 可以是 Profile ID 或唯一的名称。`core start` 省略配置时按 TUI 电源按钮的逻辑自动选择上次使用的配置；只有一个配置时直接使用它，存在多个且无上次记录时要求显式传入。`proxy nodes` 默认只列出订阅中的第一个策略组，避免同一节点在多个组中重复出现；`--group NAME` 查看指定组，`--all` 查看全部策略组，`--full` 显示完整名称和当前节点标记。`proxy test-all` 与 TUI 的 `T` / `[ 全量测延迟 ]` 一致：测试所有策略组中的唯一真实节点，最多 8 并发，按延迟升序输出，失败项排在最后。`requests` 列表保留完整连接 ID 供 `requests close` 使用。
 
-CLI 覆盖 TUI 的七页操作：总览用 `status` / `dashboard`，配置用 `profile`，代理用 `proxy`（含 `mode` / `test-all`），内核用 `core`，请求用 `requests`（含 `close`），流量用 `traffic`，备份与恢复用 `profile backups` / `profile restore`；系统代理开关用 `system-proxy`，终端环境变量用 `env`。完整列表见 `termclash help`。
 
 `--json` 时成功结果写到 stdout，错误写到 stderr（均为一个 JSON 文档）。错误形状：
 
@@ -203,20 +201,73 @@ sudo termclash profile edit home        # 使用 $VISUAL / $EDITOR，保存后�
 eval "$(sudo termclash env)"            # 当前 shell 及子进程显式使用活动核心的本地代理
 ```
 
+
+## 保存、应用和覆写
+
+`profile update`、编辑、恢复和定时更新改变磁盘配置。活动配置有待生效变更时，`status` 显示 Pending。总览按 `a` 或执行 `core reload` 读取最新配置，验证后重启并在失败时尝试恢复原运行副本。`core restart` 复用原运行副本。两种操作都会中断活动连接。
+
+```bash
+sudo termclash profile update home --apply
+sudo termclash profile override home ./local.yaml
+sudo termclash core reload
+sudo termclash profile override home --clear
+sudo termclash core reload
+```
+
+`--apply` 适用于当前活动配置。若目标已切换，更新的内容仍保存在磁盘，程序拒绝切换到其他配置。覆写保存在独立文件中，订阅更新后继续生效。Mihomo 用 YAML，sing-box 用 JSON。映射递归合并，列表整体替换，`null` 删除键。Mihomo 的 `prepend-rules` 将自定义规则插到原列表前面，不能与 `rules` 同时设置。
+
+```yaml
+mixed-port: 7890
+allow-lan: false
+prepend-rules:
+  - DOMAIN-SUFFIX,example.org,DIRECT
+```
+
+## 诊断和流量
+
+- `doctor` 默认仅做本机检查。`doctor --probe https://example.org` 会通过活动内核的代理访问指定站点。客户端只能检查它继承的环境，sudo 可能会清除环境变量。
+- `logs` 从当前核心日志末尾读取最多 64 KiB、200 行，并过滤常见敏感字段。`--follow` 每秒轮询。日志和网络元数据仍可能敏感，请勿直接公开。
+- `dns query example.org` 通过 Mihomo 查询 A 记录，需要可用的内核 DNS。它不记录用户的 DNS 查询历史。
+- `traffic history day|week|month` 按 UTC 汇总最近约一年的流量。每分钟采样，查询历史和正常停止时也会采样。采样间隔内跨日流量归入采样日，异常退出可能丢失最后一段流量。数据存放在状态目录的 `traffic.json`。
+- 单个应用可在子 Shell 中加载代理，例如 `(eval "$(sudo termclash env)" && curl https://example.org)`。
+
+## TUN 试用与恢复
+
+`tun check` 只校验临时配置。`tun on` 创建 `tc-tun0`，默认不添加自动路由。需要生产状态目录、可用的 Linux TUN 设备和网络管理权限。已有 TUN 的配置不能叠加受管 TUN。
+
+仅在具备独立控制台或带外恢复手段时尝试自动路由。为 `tun check` 和 `tun on` 追加 `--route <管理端IP>`，内核将该地址加入路由排除列表。若客户端可见 `SSH_CONNECTION`，地址必须与其对端匹配。排除一个地址无法保证多跳 SSH、其他管理会话或现有策略路由不受影响。
+
+开启会重启当前内核。重新验证远程连接后，按 `tun status` 显示的截止时间执行 `tun confirm`。60 秒内未确认时守护进程尝试恢复原运行副本。`tun off` 手动恢复。确认仅在本次运行生效，切换或重载前先关闭受管 TUN。自带 TUN 设置的用户配置由内核直接处理，不受试用计时器保护。
+
+## 离线备份和迁移
+
+先停止服务，确认代理中断不会影响管理连接。备份文件权限为 0600，**未加密且包含订阅凭据**。只恢复来自可信来源的归档。
+
+```bash
+sudo systemctl stop termclashd
+sudo termclash backup create /root/termclash-private.zip
+sudo systemctl start termclashd
+sudo termclash backup verify /root/termclash-private.zip
+sudo termclash backup restore /root/termclash-private.zip /root/termclash-restored
+```
+
+目标目录必须不存在。恢复内容包括配置、历史备份、覆写、流量账本、上次配置和系统代理偏好，以及备份操作者的客户端偏好（如有）。恢复到新目录后检查数据。新主机先安装内核，停服后迁移所需的数据目录和文件，客户端偏好位于恢复目录的 `client/client.json`。不包含日志、运行密钥、服务单元和可执行文件。校验检查归档结构与完整性，无法验证来源。开发目录用 `TERMCLASH_ROOT` 指定数据路径。
+
 ## TUI
 
-- 页面：`1` 总览、`2` 配置、`3` 代理、`4` 内核、`5` 请求（活动连接）、`6` 流量、`7` 工具（本地备份与恢复）；`Tab` 切页，`↑↓` 选择，`←→` 切换策略组/配置/对话框按钮，`Enter` 确认，`Esc` 或模态菜单里的 `q` 取消/关闭。
-- 全局：`l` 切换简体中文 / English，**选择会写入客户端配置，下次启动自动沿用**；`--lang zh|en` 也会保存为偏好。初始优先级为 `--lang` → 上次保存的选择 → `TERMCLASH_LANG` → 系统 locale → English。偏好文件通常位于 `/root/.config/termclash/client.json`（遵循 `XDG_CONFIG_HOME`；`sudo` 下是 root 的配置目录）。`?` 打开帮助，`q` 或 `Ctrl+C` 退出；退出客户端不会停止后台代理。
-- 总览（FlClash 风格控制台）：`←→/↑↓` 在电源、出站模式、系统代理、最近连接、策略组控件间移动焦点，`Enter`/空格激活当前控件；默认焦点是电源按钮——**按 `Enter`/空格或点击电源按钮立即启停，不弹确认**。运行中直接停止；已停止优先启动上次使用/唯一的 Profile，没有可知 Profile 时只打开配置选择器（这是选择，不是确认）。`x` 直接停止、`r` 直接重启、`s` 选配置。删除 Profile、恢复备份、关闭连接等数据操作仍保留确认。上传/下载卡显示真实当前速度、峰值、本次核心累计和 sparkline；出站模式对 Mihomo 显示规则/全局/直连，sing-box 明确显示“不支持模式切换”；系统代理开关写入/删除 `/etc/profile.d/termclash-proxy.sh`，并通过 `/etc/bashrc` 受管 hook 在当前已加载 hook 的 bash 退出 TUI 后下一个提示符自动生效，新开 bash 终端也自动加载（安装前已打开的 bash 需一次性 `source /etc/bashrc`；其他 shell 用 `eval "$(sudo termclash env)"`；停止核心时文件移除，开关保持开启则下次启动自动重建）；订阅返回 `subscription-userinfo` 时显示真实套餐已用/总量/剩余天数；底部摘要显示真实最近连接与策略组当前节点。
-- 配置：`a` 添加订阅，`i` 导入本地文件，`u` 更新，`v` 校验，`t` 开/关自动更新，`b` 备份与恢复，`d` 删除，`r` 刷新；编辑用退出后的 `termclash profile edit`。
-- 代理：`←→`（或 `h` 向左）切换策略组，`↑↓` 选择节点，`Enter` 应用（仅可手动切换的策略组），`t` 测试当前节点延迟，`T` 或点击 `[ 全量测延迟 ]` 并发的全量测试所有策略组中的真实节点（8 并发，失败/超时显示 `—` 并排到最后），测试后按延迟升序排列并保持原来选中的节点。策略组按订阅 YAML 的 `proxy-groups` 顺序显示，GLOBAL 固定放在最后；页面默认进入订阅的第一个策略组（不再是 GLOBAL 的全部节点），节点始终按延迟升序（未测/失败在后）显示。节点表头 `▸/✓/●` 分别表示光标/当前节点/状态，选中行标记彼此留有空隙且列对齐。自动选择的 URLTest 组只读，TUI 会明确提示不是所有组都能手动切换。
-- 内核：`↑↓` 选择核心，`s` / `Enter` 选择配置并启动/切换，`i` 安装官方版本，`x` 直接停止，`r` 直接重启（无确认弹窗）。
-- 请求：展示当前核心 `/connections` 的真实活动连接、累计上传/下载；`↑↓/PgUp/PgDn` 选择连接，`x`（或 `Delete`）经确认后关闭所选连接，`r` 刷新。当前标签仅实现“连接”；DNS 明确标为未接入。累计流量只代表当前核心启动以来的值。
-- 流量：显示本次核心运行累计上传/下载，以及按**当前活动连接**聚合的目标域名与出口节点条形图；`r` 刷新。没有日/周/月历史持久化，界面已明确标注，不伪造历史曲线。
-- 工具：模拟 FlClash 的备份与恢复页。`←→` 切换配置，`↑↓` 选择该配置的本地历史备份，`Enter` 确认后校验并恢复（恢复前自动备份当前版本），`r` 刷新。远程/WebDAV 备份明确显示未接入；只在 Profiles 页按 `b` 也能打开备份选择器。
-- 鼠标（默认开启 SGR 鼠标上报）：点击侧栏切页、点击 `l` 语言行切换并保存、点击 `?` 打开帮助；总览页点击电源按钮直接启停、点击出站模式按钮切换、点击系统代理开关、点击最近连接/策略组卡分别跳到请求/代理页；点击配置卡或内核卡选中，再点一次已选内核卡打开配置选择器；点击节点选中，再点一次已选节点应用（自动 URLTest 组仍只读）；代理页点击 `[ 全量测延迟 ]` 开始全量测试、点击策略组条左右半区切组；请求页点击连接行、工具页点击备份行；模态框支持点击字段/切换核心、列表项、`[ 确认 ]` `[ 取消 ]` `[ 关闭 ]` 等按钮。滚轮、右键与拖动在 0.1 中不处理；需要复制终端文本时按终端惯例按住 Shift 再选择。
+| 页面 | 操作 |
+| --- | --- |
+| 1 总览 | Enter 或空格激活焦点，默认直接启停。s 选配置，a 应用，n 试开或关闭 TUN，N 确认 |
+| 2 配置 | a 添加，i 导入，u 更新，v 校验，t 定时，b 历史版本，d 删除 |
+| 3 代理 | 左右选组，上下选节点，Enter 切换，/ 搜索，f 收藏，F 只看收藏，o 切换排序，Esc 清除过滤，i 详情。t 单测，T 全测，Esc 取消 |
+| 4 内核 | i 安装，s 选配置，x 停止，r 重启 |
+| 5 请求 | Enter 查看目标、规则与代理链，x 关闭连接，d 查询 DNS |
+| 6 流量 | h、w、m 查看日、周、月汇总 |
+| 7 工具 | 左右切换配置，Enter 恢复备份 |
+| 8 诊断 | c 自检，g 规则，d DNS，h/w/m 流量历史 |
+| 9 日志 | 默认跟随最新内容，上下键或 PgUp/PgDn 滚动，End 回到底部 |
 
-TUI 不需要任何终端 UI 第三方库（只使用 `golang.org/x/term` 进入 raw mode）；最小窗口 `60×18`。较小的窗口会显示“终端窗口太小”而不是错位渲染。详细交互、鼠标目标与 FlClash 对照见 [docs/TUI.md](docs/TUI.md)。
+全局按 Tab 或 1–9 切页，l 切换语言，? 查看帮助，q 退出。建议窗口至少 80×24，最低为 60×18。支持 SGR 鼠标。语言及收藏写入用户的 `termclash/client.json`，遵循 XDG 配置目录。
 
 ## 安全摘要
 
@@ -227,36 +278,23 @@ TUI 不需要任何终端 UI 第三方库（只使用 `golang.org/x/term` 进入
 - 日志/错误/UI 中的 URL 会移除用户信息并用 `REDACTED` 替换查询参数值；常见密钥赋值会被脱敏；原始 RPC 参数不写日志。
 - 本版本遵循 `root:root 0600` 约束，因此 CLI/TUI 需要 `sudo` 运行。**这尚未达到“终端界面完全不以 root 运行”的最终目标**；后续可通过受限 Socket 组、polkit 或拆分只读/特权客户端来收紧。详见 [docs/SECURITY.md](docs/SECURITY.md)。
 
-## 开发与验证
+## 开发和发布
+
+源码仓库在 `dev/`。在源码目录执行以下命令。
 
 ```bash
-make test          # go test ./cmd/... ./internal/...
-make vet           # go vet ./cmd/... ./internal/...
-make build         # 当前平台（开发用，读取 VERSION 基础版本）
-make dist          # linux/amd64 + linux/arm64 静态二进制到 dist/
-make bundle        # 下载校验两个官方内核，并在 dist/ 生成含内核/安装器/校验和的自包含 .tar.gz
+make build
+make test
+make vet
+make verify
+make bundle
 ```
 
-基础版本号保存在 `dev/VERSION`。`deploy-dev.sh` 每次构建时会读取当前已安装版本并自动递增开发构建号（例如 `0.1.0-dev.1` → `0.1.0-dev.2`），避免部署后版本号不变；需要固定版本时可显式传入 `make build VERSION=0.1.0-dev.9`。
+`make verify` 包含竞态测试、脚本检查和使用相邻部署包内核的回环集成测试。它需要支持 cgo 的 Go 编译器和回环套接字。可单独执行 `python3 scripts/smoke.py --cores /path/to/cores`。
 
-已通过 `install.sh` 部署并运行 systemd 服务的开发机，可用固定脚本一键构建、替换并重启：
+`VERSION` 是构建、打包和开发部署的版本来源。当前目录为已有部署包且源码位于其 `dev/` 时，运行 `python3 scripts/stage-release.py` 可从当前架构的归档刷新相邻部署目录。旧文件备份位于 `dist/previous-*`。此操作不会重启服务。
 
-```bash
-sudo bash scripts/deploy-dev.sh              # 递增版本号并构建 → 备份替换 /usr/local/bin → 重启并恢复 Profile
-sudo bash scripts/deploy-dev.sh --no-build   # 跳过构建，直接部署现有 bin/
-sudo bash scripts/deploy-dev.sh --dry-run    # 只显示将执行的步骤
-```
-
-旧二进制备份保存在 `/var/lib/termclash/backups/deploy.*`。若新服务启动失败或原活动 Profile 无法恢复，脚本会自动回滚到备份版本。
-
-当前工作区的验证情况、测试覆盖与尚未在真实 Rocky Linux + 真实内核二进制上做的验证都记录在 [docs/VERIFICATION.md](docs/VERIFICATION.md)。测试使用真实 Unix Socket、真实临时文件与确定性 fake core 进程/适配器覆盖了启动、健康检查、原子更新、切换回滚、重启、异常退出检测等路径。
-
-更深入的设计：
-
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 组件、RPC、状态机、切换事务、时序与故障处理
-- [docs/TUI.md](docs/TUI.md) — FlClash 参考映射、布局、交互、颜色与受限终端行为
-- [docs/SECURITY.md](docs/SECURITY.md) — 威胁模型、已实施控制与剩余风险
-- [docs/VERIFICATION.md](docs/VERIFICATION.md) — 已验证内容、环境与未验证事项
+已安装并运行的 systemd 服务可用 `sudo bash scripts/deploy-dev.sh --no-build` 升级到已验证的 `bin/`。脚本检查版本、备份旧二进制、重启服务并恢复活动配置。升级会短暂断开连接。部署前确认磁盘上的配置就是期望应用的配置。
 
 ## 致谢与许可
 
@@ -268,48 +306,11 @@ TermClash 以 **Apache License 2.0** 发布（见 [LICENSE](LICENSE)）。TUI �
 
 ## English
 
-**TermClash** is a modern, keyboard-first proxy client for headless Linux servers. It gives Mihomo and sing-box one consistent terminal experience without a desktop GUI, a custom proxy protocol, or a new rule language.
+TermClash provides a bilingual Linux terminal UI and a scriptable CLI. The release includes Mihomo and sing-box for the selected architecture. Verify the archive, extract it and run `sudo bash install.sh`. Import a trusted profile, run `sudo termclash core start`, then open `sudo termclash`. Use `termclash --lang en --help` to see all commands.
 
-**Architecture.** `termclashd` is a root daemon that owns profiles, installed core binaries and exactly one active proxy process. `termclash` is an unprivileged-by-design CLI/TUI client in structure, but this 0.1 release follows the `root:root 0600` socket requirement, so invoke it with `sudo`. It talks newline-delimited JSON RPC over a Unix domain socket; there is no TCP listener and no generic shell/exec method.
-
-**What is included in 0.1 (P0):**
-
-- Official Mihomo and sing-box installation (`latest` or a pinned semver tag), SHA-256 archive digest verification, binary extraction, binary hash + version-output verification, start/stop/restart and single-core switching.
-- **Self-contained release bundles:** `make bundle` downloads and verifies the official Mihomo and sing-box builds at build time and includes both (Linux amd64 + arm64) in each arch's tarball. `install.sh` seeds them into `/var/lib/termclash/cores`; no first-run `termclash core install` or server-side GitHub download is required. `core install` remains available for optional online installs/upgrades.
-- Transactional switch: validate the target runtime, back up the active runtime, stop, start, wait for an authenticated health check. On failure, restart the old core from a byte copy with its original profile, port and secret. A failed switch reports whether rollback succeeded.
-- URL subscriptions and local YAML/JSON profiles: validation with the installed target core, atomic replacement, manual update, per-profile scheduled updates, backups/restore, edit via `$EDITOR`/`$VISUAL` (CLI), delete and auto-update toggle. When a subscription response carries `subscription-userinfo`, its real upload/download/total/expiry values are saved as profile quota metadata for the dashboard. An HTML error page or any config rejected by the core never replaces the working file.
-- Real proxy groups/nodes from the active core's local API; switching only for groups the core reports as Selector; single-node and **full latency tests** (`T` or the `[ Test all ]` button tests every unique real proxy across all groups with 8 workers), latency-ascending node sorting preserving the selection, subscription group order on both cores (Mihomo `proxy-groups`, sing-box `outbounds`) with `GLOBAL` moved last, distinct unknown/alive/failed states, nested-group labels and counts, terminal-control sanitization for untrusted subscription names, and an `i` detail sheet for the selected node's full name/status. URLTest/other automatic groups remain read-only and are labelled as such.
-- **Requests, traffic and tools pages:** real `/connections` snapshots (active connections, cumulative upload/download, `x`/`Delete` to close a connection after confirmation), a traffic page that aggregates real current-session totals and active connections by target/exit, and a FlClash-style local backup/restore page for profile history. DNS, logs, rules, persisted day/week/month traffic history and WebDAV/remote backup are explicitly unavailable and never replaced with fake data.
-- **Terminal proxy helper and system-proxy toggle:** `termclash env` prints POSIX exports (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`) for the active profile's local mixed/http/socks inbound. `eval "$(sudo termclash env)"` makes the current shell and its children use the proxy. The dashboard's **System proxy** switch writes `/etc/profile.d/termclash-proxy.sh` (0644, loopback URLs only, plus `TERMCLASH_PROXY_ACTIVE=1`) and installs/updates a managed interactive-bash prompt hook in `/etc/bashrc` (and `/etc/bash.bashrc` when present). Hooked bash terminals automatically sync the env file at every prompt: after you exit the TUI, the **current terminal** loads the proxy variables at its next prompt, and **new interactive bash terminals** load them automatically (new login shells also source `/etc/profile.d`). Stopping the core or disabling the switch removes the managed file, and hooked shells clear the variables at the next prompt if the file set the marker; re-enabling/applying happens automatically at the next start if the switch stays on. A bash terminal opened before the hook was installed needs a one-time `source /etc/bashrc` or reopen (a child process cannot modify its parent shell's environment). Non-bash/unhooked shells still need `eval`.
-- `--json`, readable errors, stable exit codes, full CLI management without TUI initialization (including dashboard/traffic, requests and connection close, routing mode, full latency tests, system-proxy toggle and automatic core-start selection). CLI help defaults to Chinese and can be switched with `--lang en`; command results and JSON error fields remain English for scripts.
-- Seven-page TUI (Overview, Profiles, Proxies, Cores, Requests, Traffic, Tools) in Simplified Chinese and English, visually inspired by FlClash. The **Overview** is now a control center: direct power button (`Enter`/Space/click toggles start/stop with **no confirmation**; stopped start prefers the last-used/only profile, otherwise opens only a profile picker), live upload/download speed/peak/total/sparklines from a daemon-side sampler, routing mode buttons for Mihomo (sing-box shows an honest unsupported state), the system-proxy shell-env switch, profile quota (when provided by `subscription-userinfo`), exit/connection summary, and recent-connection/group previews. Other pages include profile cards, group switcher, latency chips, two-line connection entries, traffic bars, backup history and remote-backup placeholder. Chosen language is remembered in the user's config (`client.json`; normally `/root/.config/termclash/client.json` under sudo) for the next launch. Mouse clicks work for sidebar navigation, dashboard power/mode/system-proxy controls and preview cards, cards/nodes/connections/backups, modal fields/items and explicit Confirm/Cancel/Close buttons (SGR mouse; hold Shift in most terminals for native text selection). Keyboard parity: `1`–`7`/Tab switch pages, arrows select or move focus, Enter/Space activates, Esc or `q` closes menus (forms still type `q` literally).
-- systemd unit, local install/uninstall script, static Linux amd64/arm64 cross-builds, unit/integration tests and documentation.
-
-**Not included in 0.1:** persisted day/week/month traffic history, live logs, DNS, rules, TUN/virtual-NIC management, system-wide transparent proxy/routing, core binary auto-upgrade, multi-subscription merge, WebDAV/remote backup, whole-installation export/restore. Active connections, live sampled rates and current-session cumulative traffic are implemented from real core APIs; nothing is fabricated to fill the remaining views. Per-profile local backups/restore are implemented.
-
-**Quick start on Rocky Linux 9 (x86_64):**
-
-```bash
-make bundle
-# copy dist/termclash-0.1.0-dev-linux-amd64.tar.gz to the server, then:
-tar -xzf termclash-0.1.0-dev-linux-amd64.tar.gz
-cd termclash-0.1.0-dev-linux-amd64
-sudo bash install.sh
-sudo termclash profile add-url --name home --url 'https://example.test/sub' --core mihomo --auto-update
-sudo termclash core start home
-sudo termclash
-```
-
-Building the bundle needs Go 1.25+ and Python 3.10+ (stdlib only; Python is not needed at runtime). `make bundle` is the only step that downloads the proxy cores: it fetches the versions pinned in `packaging/cores.lock.json` from GitHub, verifies each official SHA-256 digest and packages the extracted binaries plus `install.sh`, TermClash binaries, systemd unit, notices and per-file SHA-256 manifest into `dist/termclash-0.1.0-dev-linux-<arch>.tar.gz`. On the server, `tar -xzf ...`, enter the extracted directory and run `sudo bash install.sh` — both cores are installed automatically. The installer is self-contained (embedded systemd-unit fallback) and searches `--from DIR`, `DIR/dist/`, a flat directory with both binaries, the repository's `dist/`, and its own directory; `bash install.sh --dry-run` previews what it found without changing the system.
-
-The optional `termclash core install mihomo|sing-box --version latest` command needs outbound HTTPS access to GitHub and downloads only official Release assets whose digest is provided by GitHub's release metadata. It is not required for first use of a release bundle. `make build` + `termclashd --root ./dev-state --dev-allow-non-root` is the local development path; never use that flag in production. On a systemd host where TermClash is already installed, `sudo bash scripts/deploy-dev.sh` builds `bin/`, backs up and atomically replaces `/usr/local/bin/termclash` and `/usr/local/bin/termclashd`, restarts `termclashd.service`, restores the previously active profile, and rolls back automatically if the new daemon or profile fails to start (`--no-build` and `--dry-run` are supported).
-
-**Does starting a core make my terminals use the proxy?** Not by default. A running core only offers its local listener (for example `127.0.0.1:7890`); it does not modify shell environment variables or routes. Enabling the dashboard's **System proxy** switch writes `/etc/profile.d/termclash-proxy.sh` (loopback URLs only, plus `TERMCLASH_PROXY_ACTIVE=1`) and installs/maintains an interactive-bash prompt hook in `/etc/bashrc` (and `/etc/bash.bashrc` when present): after leaving the TUI, a **hooked current bash terminal** loads the proxy variables at its next prompt, and **new interactive bash terminals** plus new login shells load them automatically. A bash terminal opened before the hook was installed needs a one-time `source /etc/bashrc` or a reopen; non-bash/unhooked shells need `eval "$(sudo termclash env)"` (which applies to the current shell and children). Stopping the core or disabling the switch removes the managed file; hooked terminals then unset the variables at the next prompt (using the marker), and if the switch remains enabled while stopped it shows `ON (pending)` and is reapplied at the next start. This is not a GUI/OS system proxy or a TUN toggle; TUN remains profile-configured and outside the 0.1 TUI.
-
-**TUI design credit.** The information architecture and card language are inspired by [FlClash](https://github.com/concord-net/FlClash) (GPL-3.0). No FlClash source code, icons, fonts or other assets are included or reused; TermClash's implementation is independent and licensed under Apache-2.0. See [docs/TUI.md](docs/TUI.md) for the mapping and intentional differences.
-
-**Security summary.** Unix socket `root:root 0600`, Linux peer-UID check, explicit RPC allowlist, per-launch random core API secret on a loopback-only controller, injected runtime copies (source profiles untouched), bounded subscription downloads with HTML rejection and core validation before atomic replacement, redaction of URLs/secrets in logs/errors/UI, and 0600 state/runtime files. The 0600/root-client requirement means terminal clients currently run as root via `sudo`; reducing client privilege is a documented next step. Full threat model and residual risks: [docs/SECURITY.md](docs/SECURITY.md).
-
-**Verification.** See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the exact tested paths and what still needs a real Rocky Linux VM with live Mihomo/sing-box releases. Design details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/TUI.md](docs/TUI.md), [docs/SECURITY.md](docs/SECURITY.md).
-
-**License & acknowledgements.** Apache-2.0 (see [LICENSE](LICENSE)). TUI information architecture inspired by FlClash (GPL-3.0, no code/assets reused). Mihomo (GPL-3.0) and sing-box (GPL-3.0 with additional terms) are independent upstream projects; self-contained release bundles redistribute their unmodified official binaries under their own licenses and include license texts and exact source locations — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Third-party Go dependencies are listed in [go.mod](go.mod) / [go.sum](go.sum) and their license texts ship in `licenses/`.
+- Press 1–9 for Overview, Profiles, Proxies, Cores, Requests, Traffic, Tools, Inspect and Logs. Press / to filter nodes, f to bookmark and T to test all nodes. Esc cancels pending tests.
+- `core reload` applies the stored profile and local overrides. `core restart` reuses the previous runtime. Both interrupt active connections.
+- `doctor` checks local endpoints. `--probe URL` makes an explicit request through the proxy. DNS queries and rule inspection require Mihomo.
+- `tun on` starts a temporary interface without automatic routes. Confirm within 60 seconds or the daemon attempts recovery. Use independent console access before trying automatic routing.
+- Offline backups contain credentials in plaintext. Restore only a trusted archive into a new directory. Reinstall core binaries separately.
+- Run `make verify` before packaging. The release archives are created by `make bundle`. See the source tree for the verification record.

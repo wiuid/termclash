@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-dev.6 · 2026-12-31
+
+- Decode numeric and quoted connection ports for both bundled cores. Preserve partial dashboards and query the routing mode independently.
+- Apply subscription updates and local overrides with checked reload and rollback. Isolate development shell files and hide subscription URLs from profile JSON.
+- Add diagnostics, optional proxy probes, rule inspection, DNS queries, log tail, traffic history, node filtering, saved favorites and cancellable batch tests.
+- Add temporary TUN trials with explicit route exclusions and timed recovery, plus offline data backup and migration.
+- Unify version selection, verify bundles before installation and run local integration tests against both bundled cores.
+
 All notable changes to TermClash are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).

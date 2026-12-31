@@ -1,5 +1,13 @@
 # TermClash 0.1 技术架构
 
+## 0.1.0-dev.6 运行流程
+
+- `profile.override` 先合并并验证再保存，`core.reload` 在生命周期锁内核对目标，复用事务切换。原运行副本继续服务于 restart 和回滚。
+- `inspect.get` 限定 doctor、rules、dns、history 和 logs。模式读取使用独立的 `proxy.mode.get`。连接读取失败时总览返回 `connections_error` 并跳过该次采样。
+- `tun.set` 支持 check、on、confirm、off。试运行的截止时间和恢复文件引用随活动状态写盘，重新接管后重设计时器。
+- `internal/archive` 在本地离线处理备份，未扩展 RPC 文件读取范围。流量账本使用 UTC 分桶，并由独立计时器与正常停机流程更新。
+- 以下初始架构记录保留设计背景。当前命令和边界以 README 为准。
+
 本文记录仓库中实际落地的设计，而不是远期设想。产品范围与优先级来自 [PRD](../README.md#0-1-功能范围)，尚未实现的 P1/P2 在文中明确标注。
 
 ## 1. 目标与约束
