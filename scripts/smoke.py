@@ -1,5 +1,7 @@
 """Exercise bundled cores with a private daemon and a loopback-only tunnel."""
 import argparse
+import http.server
+import threading
 import json
 import os
 from pathlib import Path
@@ -18,8 +20,47 @@ def listener():
     return sock
 
 
+def check_subscription(cli):
+    class LocalSubscription(http.server.BaseHTTPRequestHandler):
+        mode = "rule"
+
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            data = json.dumps({"mode": self.mode, "rules": ["MATCH,DIRECT"]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    with http.server.HTTPServer(("127.0.0.1", 0), LocalSubscription) as server:
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            endpoint = "http://127.0.0.1:%d/" % server.server_port
+            profile = cli("profile", "add-url", "--name", "updates", "--core",
+                          "mihomo", "--url", endpoint)
+            assert "source_url" not in profile
+            assert all("source_url" not in p for p in cli("profile", "list"))
+            cli("core", "start", "updates")
+            assert cli("proxy", "mode")["mode"] == "rule"
+            LocalSubscription.mode = "direct"
+            cli("profile", "update", "updates", "--apply")
+            assert cli("proxy", "mode")["mode"] == "direct"
+            assert cli("profile", "backups", "updates")
+            cli("core", "stop")
+            print("Subscription reload OK")
+        finally:
+            server.shutdown()
+            worker.join()
+
+
 def run(root, binaries):
     os.environ.pop("SSH_CONNECTION", None)
+    for key in ("http_proxy", "https_proxy", "all_proxy"):
+        os.environ.pop(key, None)
+        os.environ.pop(key.upper(), None)
     os.environ["TERMCLASH_ROOT"] = str(root)
     os.environ["TERMCLASH_CONFIG_DIR"] = str(root / "client")
     endpoint = root / "run/termclashd.sock"
@@ -91,6 +132,7 @@ def run(root, binaries):
                     cli("requests", "close", rows[0]["id"])
             cli("core", "stop")
             print(core, "OK")
+        check_subscription(cli)
     finally:
         daemon.terminate()
         daemon.wait(timeout=20)
@@ -99,7 +141,7 @@ def run(root, binaries):
     cli("backup", "create", backup)
     cli("backup", "verify", backup)
     cli("backup", "restore", backup, restored)
-    assert len(list(restored.glob("profiles/*/meta.json"))) == 2
+    assert len(list(restored.glob("profiles/*/meta.json"))) == 3
     assert not (restored / "run").exists()
     print("Offline data migration OK")
 

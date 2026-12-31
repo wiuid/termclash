@@ -11,12 +11,12 @@ LDFLAGS := -s -w \
 	-X $(VERSION_PKG).Commit=$(COMMIT) \
 	-X $(VERSION_PKG).BuildDate=$(BUILD_DATE)
 
-.PHONY: build dist bundle test vet fmt clean
+.PHONY: smoke verify build dist bundle test vet fmt clean
 
 build:
 	mkdir -p bin
-	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/termclash ./cmd/termclash
-	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/termclashd ./cmd/termclashd
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/termclash ./cmd/termclash
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/termclashd ./cmd/termclashd
 
 # Cross-compile static Linux binaries for the two supported architectures.
 dist:
@@ -52,3 +52,13 @@ fmt:
 
 clean:
 	rm -rf bin dist
+
+
+smoke: build
+	$(PYTHON) scripts/smoke.py
+
+verify: test vet smoke
+	go test -race -count=1 ./cmd/... ./internal/...
+	$(PYTHON) -m py_compile scripts/*.py
+	bash -n scripts/install.sh
+	bash -n scripts/deploy-dev.sh

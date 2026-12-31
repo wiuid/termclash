@@ -246,6 +246,13 @@ if [[ -z "${SRC}" ]]; then
 	exit 1
 fi
 
+if [[ -f "${SRC}/SHA256SUMS" ]]; then
+    (cd -- "${SRC}" && sha256sum --quiet --strict -c SHA256SUMS) || {
+        echo "Bundle integrity check failed. No files installed." >&2
+        exit 1
+    }
+fi
+
 if [[ "${DRY_RUN}" -eq 1 ]]; then
 	echo "dry run: host=$(uname -s) architecture=${ARCH_RAW} (${ARCH})"
 	echo "dry run: termclash  = ${SRC}/termclash"

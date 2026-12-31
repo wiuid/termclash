@@ -21,7 +21,7 @@ usage() {
 Usage:
   sudo bash scripts/deploy-dev.sh [--no-build] [--dry-run]
 
-Builds the current development source into bin/ with the next rolling version,
+Builds the current development source into bin/ with the version in VERSION,
 backs up the installed termclash/termclashd binaries, atomically replaces them
 under /usr/local/bin, restarts termclashd.service, and restarts the previously
 active profile.
@@ -107,31 +107,12 @@ read_base_version() {
 	printf '%s\n' "${version}"
 }
 
-installed_version() {
-	if [[ -x "${BIN_DIR}/termclashd" ]]; then
-		"${BIN_DIR}/termclashd" --version 2>/dev/null | awk '{print $2}'
-	fi
-}
-
-next_version() {
-	local base current suffix build=1
-	base="$(read_base_version)"
-	current="$(installed_version)"
-	if [[ "${current}" == "${base}."* ]]; then
-		suffix="${current#${base}.}"
-		if [[ "${suffix}" =~ ^[0-9]+$ ]]; then
-			build=$((10#${suffix} + 1))
-		fi
-	fi
-	printf '%s.%d\n' "${base}" "${build}"
-}
-
 if [[ "${DRY_RUN}" -eq 1 ]]; then
 	active_profile_id="$(read_active_profile)"
 	echo "dry run: service=${SERVICE}"
 	echo "dry run: data root=${DATA_DIR}"
 	if [[ "${BUILD}" -eq 1 ]]; then
-		echo "dry run: would build development binaries at version $(next_version) with 'make -C ${REPO_DIR} build'"
+		echo "dry run: would build development binaries at version $(read_base_version) with 'make -C ${REPO_DIR} build'"
 	else
 		echo "dry run: would reuse existing binaries in ${SOURCE_DIR}"
 	fi
@@ -164,7 +145,7 @@ if [[ "${BUILD}" -eq 1 ]]; then
 			export GOFLAGS="-buildvcs=false"
 		fi
 	fi
-	build_version="$(next_version)"
+	build_version="$(read_base_version)"
 	echo "Building development binaries at version ${build_version}..."
 	make -C "${REPO_DIR}" build VERSION="${build_version}"
 fi
@@ -192,7 +173,20 @@ if [[ ! -f "${BIN_DIR}/termclash" || ! -f "${BIN_DIR}/termclashd" ]]; then
 	exit 1
 fi
 
+expected="$(read_base_version)"
+client_version="$("${SOURCE_DIR}/termclash" version)"
+daemon_version="$("${SOURCE_DIR}/termclashd" --version)"
+if [[ "${client_version#termclash }" != "${daemon_version#termclashd }" || "${client_version}" != "termclash ${expected} "* ]]; then
+    echo "Client, daemon and VERSION must match." >&2
+    exit 1
+fi
 active_profile_id="$(read_active_profile)"
+if [[ -n "${active_profile_id}" ]]; then
+    "${BIN_DIR}/termclash" --socket "${SOCKET}" profile validate "${active_profile_id}" >/dev/null 2>&1 || {
+        echo "Active profile did not pass preflight. Deployment cancelled." >&2
+        exit 1
+    }
+fi
 install -d -o root -g root -m 0700 "${DATA_DIR}/backups"
 backup_dir="$(mktemp -d "${DATA_DIR}/backups/deploy.XXXXXXXX")"
 cp -a -- "${BIN_DIR}/termclash" "${BIN_DIR}/termclashd" "${backup_dir}/"
@@ -265,8 +259,8 @@ if ! wait_for_daemon; then
 fi
 
 if [[ -n "${active_profile_id}" ]]; then
-	echo "Restoring active profile ${active_profile_id}..."
-	if ! "${BIN_DIR}/termclash" --socket "${SOCKET}" core start "${active_profile_id}"; then
+	echo "Restoring the active profile..."
+	if ! "${BIN_DIR}/termclash" --socket "${SOCKET}" core start "${active_profile_id}" >/dev/null 2>&1; then
 		echo "Could not restore active profile ${active_profile_id}." >&2
 		rollback
 		exit 1
@@ -280,9 +274,18 @@ if ! systemctl is-active --quiet "${SERVICE}"; then
 fi
 
 echo
+if [[ -n "${active_profile_id}" ]]; then
+    for command in dashboard requests traffic; do
+        if ! "${BIN_DIR}/termclash" --socket "${SOCKET}" --json "${command}" >/dev/null 2>&1; then
+            echo "Live ${command} verification failed." >&2
+            rollback
+            exit 1
+        fi
+    done
+fi
 echo "Deployment complete."
 echo "  binary: $( "${BIN_DIR}/termclashd" --version )"
 echo "  backup: ${backup_dir}"
 if [[ -n "${active_profile_id}" ]]; then
-	echo "  active profile: ${active_profile_id}"
+	echo "  active profile restored"
 fi
