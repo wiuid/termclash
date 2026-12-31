@@ -59,7 +59,6 @@ type launchPlan struct {
 
 // Manager is the daemon-side owner of the single active core process.
 type Manager struct {
-	historyMu sync.Mutex
 	p         paths.Paths
 	profiles  *profile.Manager
 	installer *Installer
@@ -635,6 +634,17 @@ func (m *Manager) stopLocked(ctx context.Context, reason string) (bool, error) {
 	rp := m.current
 	if rp == nil {
 		return false, nil
+	}
+	// Capture the last partial minute before graceful stop, reload or switch.
+	if inspector, ok := m.adapters[rp.active.Core].(adapter.Inspector); ok {
+		sampleCtx, cancel := context.WithTimeout(ctx, 350*time.Millisecond)
+		snap, err := inspector.Connections(sampleCtx, rp.active.APIAddr, rp.active.APISecret)
+		cancel()
+		if err == nil {
+			if _, err = m.ledgerLocked(rp.active.StartedAt, snap); err != nil {
+				m.logger.Warn("final traffic sample could not be saved")
+			}
+		}
 	}
 	rp.stopping = true
 	select {

@@ -583,7 +583,7 @@ func (a *app) profileCard(p model.Profile, w int, isSelected bool) []line {
 	leftText := ""
 	leftStyle := style{}
 	if p.SourceType == model.SourceURL {
-		leftText = "url  " + safety.RedactURL(p.SourceURL)
+		leftText = "url  " + safety.SubscriptionHost(p.SourceURL)
 	} else {
 		leftText = a.tr("file  -  本地导入", "file  -  imported")
 		leftStyle = muted

@@ -40,3 +40,20 @@ func TestTrafficRollup(t *testing.T) {
 		t.Fatal(l)
 	}
 }
+
+func TestStopRecordsLastTraffic(t *testing.T) {
+	env := newCoreEnv(t)
+	ctx := context.Background()
+	p := env.add(t, "local", "mode: rule\n", "mihomo")
+	if _, err := env.m.Start(ctx, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	env.mihomo.connections.UploadTotal = 123
+	if _, err := env.m.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := env.m.history(ctx, "day")
+	if err != nil || len(rows) != 1 || !strings.Contains(rows[0], "123 B") {
+		t.Fatalf("final sample %v %v", rows, err)
+	}
+}

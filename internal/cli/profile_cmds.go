@@ -40,7 +40,7 @@ func (a *cliApp) cmdProfile(args []string) error {
 		for _, p := range profiles {
 			source := "file"
 			if p.SourceType == model.SourceURL {
-				source = "url " + safety.RedactURL(p.SourceURL)
+				source = "url " + safety.SubscriptionHost(p.SourceURL)
 			}
 			auto := "off"
 			if p.AutoUpdate {
@@ -91,7 +91,7 @@ func (a *cliApp) cmdProfile(args []string) error {
 		if a.opts.json {
 			return a.emitJSON(result)
 		}
-		fmt.Fprintf(a.out, "Added profile %s %q for %s (source: %s)\n", result.ID, result.Name, result.CoreType, safety.RedactURL(result.SourceURL))
+		fmt.Fprintf(a.out, "Added profile %s %q for %s (source: %s)\n", result.ID, result.Name, result.CoreType, safety.SubscriptionHost(result.SourceURL))
 		if result.AutoUpdate {
 			fmt.Fprintf(a.out, "Automatic updates: every %d minutes; next at %s\n", result.UpdateIntervalMinutes, formatTimePtr(result.NextUpdateAt))
 		}
@@ -164,11 +164,13 @@ func (a *cliApp) cmdProfile(args []string) error {
 		fmt.Fprintln(a.out, res.Message)
 		return nil
 	case "update":
-		apply := len(rest) == 2 && rest[1] == "--apply"
-		if apply {
-			rest = rest[:1]
+		fs := flag.NewFlagSet("profile update", flag.ContinueOnError)
+		apply := fs.Bool("apply", false, "apply saved changes to the active profile")
+		args, err := parseInterspersed(fs, rest)
+		if err != nil {
+			return err
 		}
-		ref, err := oneRef(rest, "profile update <id|name>")
+		ref, err := oneRef(args, "profile update <id|name> [--apply]")
 		if err != nil {
 			return err
 		}
@@ -176,17 +178,17 @@ func (a *cliApp) cmdProfile(args []string) error {
 		if err := a.client.CallTimeout(a.context(), rpc.MethodProfileUpdate, rpc.IDParams{ID: ref}, &result); err != nil {
 			return err
 		}
-		if apply {
+		if *apply {
 			var info model.ActiveInfo
 			if err := a.client.CallTimeout(a.context(), rpc.MethodCoreReload, rpc.IDParams{ID: result.ID}, &info); err != nil {
 				return err
 			}
 		}
 		if a.opts.json {
-			result.SourceURL = safety.RedactURL(result.SourceURL)
+
 			return a.emitJSON(result)
 		}
-		fmt.Fprintf(a.out, "Saved profile %s %q. Applied: %t.\n", result.ID, result.Name, apply)
+		fmt.Fprintf(a.out, "Saved profile %s %q. Applied: %t.\n", result.ID, result.Name, *apply)
 		return nil
 
 	case "validate":

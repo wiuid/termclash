@@ -12,6 +12,15 @@ import (
 var secretPattern = regexp.MustCompile(`(?i)(["']?(?:secret|password|passwd|token|authorization|uuid|private[-_]?key|pre-shared-key)["']?\s*[:=]\s*["']?)([^\s"'&,;}]+)`)
 var urlPattern = regexp.MustCompile(`https?://[^\s"'<>]+`)
 
+// SubscriptionHost never displays paths, userinfo, queries or fragments.
+func SubscriptionHost(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" {
+		return "[hidden]"
+	}
+	return textutil.Sanitize(u.Hostname())
+}
+
 // RedactURL removes userinfo, query values and fragments while keeping enough
 // of a subscription address for a human to recognise it.
 func RedactURL(raw string) string {

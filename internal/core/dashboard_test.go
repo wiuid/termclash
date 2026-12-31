@@ -21,7 +21,11 @@ type blockingInspector struct {
 }
 
 func (a *blockingInspector) Connections(ctx context.Context, addr, secret string) (model.ConnectionSnapshot, error) {
-	close(a.started)
+	select {
+	case <-a.started:
+	default:
+		close(a.started)
+	}
 	select {
 	case <-a.release:
 		return model.ConnectionSnapshot{}, nil

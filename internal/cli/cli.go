@@ -15,6 +15,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/termclash/termclash/internal/apperr"
+	"github.com/termclash/termclash/internal/model"
 	"github.com/termclash/termclash/internal/paths"
 	"github.com/termclash/termclash/internal/rpc"
 	"github.com/termclash/termclash/internal/textutil"
@@ -167,6 +168,19 @@ func writeJSON(w io.Writer, v any) error {
 }
 
 func (a *cliApp) emitJSON(v any) error {
+	// A subscription may carry credentials in its path as well as its query.
+	switch x := v.(type) {
+	case model.Profile:
+		x.SourceURL = ""
+		v = x
+	case []model.Profile:
+		profiles := make([]model.Profile, len(x))
+		copy(profiles, x)
+		for i := range profiles {
+			profiles[i].SourceURL = ""
+		}
+		v = profiles
+	}
 	if err := writeJSON(a.out, v); err != nil {
 		return apperr.Wrap(apperr.CodeInternal, err, "write JSON output")
 	}
